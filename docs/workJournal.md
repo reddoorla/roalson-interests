@@ -13848,3 +13848,21 @@ The change is reddoorla/beachfront-dentistry#152 ported: the host in `sveltekit.
 Mutations: dropping the host turns the new kit-config test red; making the sizing Prismic-only again turns the two Unsplash image tests red. Review round 1 (Opus) was clean apart from the filed minor (#395). It checked specifically for the portrait-crop defect found on reddoorla/vida-legacy-foundation#154; this site has no portrait source, so it does not apply. The unit suite passes 1788 with 3 skipped; lint, svelte-check and build pass locally, and CI ran the rest.
 
 One minor stays open, filed rather than fixed: a picked Unsplash URL carries `fm=jpg`, which in imgix beats `auto=format`, so these photos are sized and compressed but never served as WebP or AVIF.
+
+## 2026-11-30 — Two red Renovate PRs: vite 8.4's dev-server lock, and axe 4.14.1 again (P1-134; #405, #404)
+
+The 11-30 morning pass listed two red Renovate PRs. Both were tool changes, and neither was a defect a visitor could see.
+
+**#404, lock-file maintenance into `staging`.** The `@smoke` test "the submit button stays put when the Turnstile widget renders" waited 150s for `/contact`, got `0`, and then `afterAll` failed with `kill ESRCH`. The lockfile took vite from 8.3.8 to 8.4.0, and 8.4.0 adds a per-project command lock (`vite:command-lock`). It matches on command, root, config file and mode; port and `--host` are not part of the match. This spec starts a second `vite dev`, with a Turnstile sitekey, beside the gate's server on 5173, and under 8.4 that server exits at once: "Found another Vite dev process for this project at http://localhost:5173/ … Pass --bypass-lock". The spec spawns it with `stdio: "ignore"`, so all CI saw was a port that never answered. That cost three 150s retries and named nothing. Each server alone serves `/contact` with 200 on 8.4.0. The failure needs the two together.
+
+The fix (#405) passes `--bypass-lock` only to vite 8.4 or later, because 8.3.8 rejects the flag (`CACError: Unknown option --bypassLock`). The fix had to land on `staging` before #404 did, and work on both versions. Measured locally, with the gate's `webServer` running: the spec passed on 8.3.8 and on 8.4.0 with the change, and failed on 8.4.0 without it with `Received: 0`, the CI failure exactly. One Opus round was clean. It checked that no vite config option or env var turns the lock off (the plugin is added only from the command line), and that `--mode development` still collides.
+
+Renovate did not rebase #404 after #405 landed at 10:40am PT. The rebase box was ticked, but its last run had been 9:16am PT, and its branch window is "before 6pm on monday" UTC. On the operator's word (1:12pm PT), `staging` was merged into Renovate's branch by hand (`e125f94`). CI passed there: a11y 0 violations on 9 routes, 81 of 81 `@smoke`. It landed as `62a0899`. Renovate no longer manages that branch, which ends with the merge.
+
+**#403, non-major updates into `main`.** This is P1-125's tool regression again, re-measured on live https://roalson.com/contact. The element is the header "Contact us" button (`.border-light`), text `#eae7e4`. axe-core 4.14.1 scores it against `<body>` `#f3f1ef` at **1.09:1** and calls that a violation. 4.14.0 marks the node incomplete ("background gradient"). The pixels actually behind the button, sampled with its text hidden, run `#602020` to `#632222`, which is **9.57:1 to 9.95:1**. No colour changed. `staging` has carried the axe-core 4.14.0 pin since #401 (11-23), but `main` was last promoted on 11-22, so #403 clears only once `staging` is promoted.
+
+Belief corrected: the brief expected #404 to want a single re-run. It would have failed the same way on every run: the lock is deterministic, and no flake was involved.
+
+Not fixed here, filed as reddoorla/reddoor-maintenance#2312: other sites may carry this spec and break at their next vite 8.4 bump (GitHub code search does not index the site repos, so this is unverified). The shared gate's `webServer` also hits the same lock when a developer already has `pnpm dev` running.
+
+In this cloud container, Playwright's pinned Chromium (headless shell 1255) is not installed, so the local runs used 1243 under the pinned path. CI ran its own.
