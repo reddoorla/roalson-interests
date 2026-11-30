@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { expect, test } from "@playwright/test";
 import { readGateServer } from "@reddoorla/maintenance/configs/playwright-a11y";
@@ -28,6 +29,19 @@ const WIDGET_HEIGHT = 65; // Cloudflare's widget, not ours: the box being reserv
 let server: ChildProcess | undefined;
 let base = "";
 
+// vite 8.4 keeps a per-project lock and refuses a second `dev` (or `preview`)
+// beside the gate's own server: "Found another Vite dev process for this
+// project ... Pass --bypass-lock". Older vite rejects that flag as unknown, so
+// it is passed only to a vite that has it. Either way the spawned server dies
+// and this spec times out with `Received: 0`.
+function lockBypass(): string[] {
+  const { version } = JSON.parse(readFileSync("node_modules/vite/package.json", "utf8")) as {
+    version: string;
+  };
+  const [major, minor] = version.split(".").map(Number);
+  return major > 8 || (major === 8 && minor >= 4) ? ["--bypass-lock"] : [];
+}
+
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const s = createServer();
@@ -45,7 +59,7 @@ test.beforeAll(async () => {
   const preview = (process.env.REDDOOR_GATE_SERVER ?? readGateServer(process.cwd())) === "preview";
   server = spawn(
     "node_modules/.bin/vite",
-    [preview ? "preview" : "dev", "--port", String(port), "--strictPort"],
+    [preview ? "preview" : "dev", "--port", String(port), "--strictPort", ...lockBypass()],
     {
       env: { ...process.env, PUBLIC_TURNSTILE_SITE_KEY: SITEKEY },
       stdio: "ignore",
