@@ -65,6 +65,25 @@ export function statusLabel(
   return status === "Under Contract" || status === "Sold" ? status : null;
 }
 
+/** The detail page's top eyebrow (the operator, 2026-12-14: "For Sale, For
+ *  Lease, or For Lease or Sale"), from the `transaction_type` Select, which
+ *  Prismic labels "Offered for". The model's "Sale or Lease" reads in his
+ *  order. Null for an empty field, for an option this table does not know,
+ *  and for a past project or a sold listing, which is no longer offered. */
+const OFFER_LABELS: Record<string, string> = {
+  Sale: "For Sale",
+  Lease: "For Lease",
+  "Sale or Lease": "For Lease or Sale",
+};
+
+export function offerLabel(
+  property: WithPropertyData<"transaction_type" | "status" | "listing_state">,
+): string | null {
+  if (!isListed(property)) return null;
+  const offer = property.data.transaction_type;
+  return (offer && Object.hasOwn(OFFER_LABELS, offer) && OFFER_LABELS[offer]) || null;
+}
+
 /** The editor-entered highlight lines, blanks dropped. */
 export function propertyHighlights(property: WithPropertyData<"highlights">): string[] {
   return property.data.highlights.map((h) => h.text?.trim() ?? "").filter(Boolean);
@@ -90,7 +109,8 @@ export interface PropertyFact {
 
 /** The Details tab as label/value rows, in reading order, filled fields only —
  *  an empty field is omitted rather than shown as a dash, because most
- *  listings fill fewer than half of these. A listing with any price shows
+ *  listings fill fewer than half of these. "Offered for" is not a row: the
+ *  page's eyebrow says it (`offerLabel`; the operator, 2026-12-14). A listing with any price shows
  *  "Price: Contact Broker" and never the figure. `pricing: false` drops the
  *  deal rows, for a past project. */
 export function propertyFacts(
@@ -101,7 +121,6 @@ export function propertyFacts(
   const deal = (value: string | null) => (pricing ? value : null);
   const priced = Boolean(d.total_price?.trim() || d.price_per_unit?.trim());
   const rows: [string, string | null][] = [
-    ["Offered for", deal(d.transaction_type ?? null)],
     ["Price", deal(priced ? CONTACT_BROKER : null)],
     ["Building size", isFilled.number(d.size_total_sf) ? sf(d.size_total_sf) : null],
     ["Office", isFilled.number(d.size_office_sf) ? sf(d.size_office_sf) : null],

@@ -54,12 +54,50 @@ describe("PropertyDetail", () => {
     expect(tags.textContent).not.toMatch(/Sold|Under Contract|Available/);
   });
 
+  // The operator, 2026-12-14: the top eyebrow is the offer, in place of the
+  // category, and the "Offered for" bullet goes now the eyebrow says it.
+  it("heads the panel with the offer, not the category", () => {
+    const { getByRole, container } = render(PropertyDetail, {
+      props: { property: propertyFixture({ is_new: false }) },
+    });
+    expect(getByRole("list", { name: "Listing status" }).textContent?.trim()).toBe(
+      "For Lease or Sale",
+    );
+    expect(container.textContent).not.toContain("Improved");
+    expect(bulletsOf(container).some((b) => /offered for/i.test(b))).toBe(false);
+  });
+
+  it("puts the offer after the status chips", () => {
+    const { getByRole } = render(PropertyDetail, {
+      props: {
+        property: propertyFixture({
+          status: "Under Contract",
+          is_new: true,
+          transaction_type: "Lease",
+        }),
+      },
+    });
+    const items = [...getByRole("list", { name: "Listing status" }).querySelectorAll("li")].map(
+      (li) => li.textContent?.trim(),
+    );
+    expect(items).toEqual(["Under Contract", "New", "For Lease"]);
+  });
+
+  it("shows no eyebrow row for a listing with no offer and nothing to mark", () => {
+    const { queryByRole, container } = render(PropertyDetail, {
+      props: { property: propertyFixture({ transaction_type: null, is_new: false }) },
+    });
+    expect(queryByRole("list", { name: "Listing status" })).toBeNull();
+    expect(container.textContent).not.toContain("Improved");
+  });
+
   it("shows a past project as a record — no package, no price rows, no tracts, no NEW", () => {
     const { getByRole, queryByRole, queryByText, container } = render(PropertyDetail, {
       props: { property: propertyFixture({ listing_state: "Past project", is_new: true }) },
     });
     expect(getByRole("list", { name: "Listing status" }).textContent).toContain("Past project");
     expect(getByRole("list", { name: "Listing status" }).textContent).not.toContain("New");
+    expect(getByRole("list", { name: "Listing status" }).textContent).not.toMatch(/For /);
     expect(queryByRole("link", { name: /Property package/ })).toBeNull();
     expect(queryByText(/^PDF/)).toBeNull();
     const items = bulletsOf(container);
@@ -287,7 +325,6 @@ describe("PropertyDetail", () => {
     expect(bulletsOf(container)).toEqual([
       "New ownership and property management!",
       "Great visibility and excellent location in the far NW submarket",
-      "Offered for: Sale or Lease",
       "Price: Contact Broker",
       "Building size: 16,700 +/- SF",
       "Office: 1,340 +/- SF",
