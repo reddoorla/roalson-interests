@@ -28,7 +28,7 @@ describe("loadPropertyListing", () => {
     const client = { getAllByType: async () => priced } as unknown as ListingClient;
     const data = await loadPropertyListing(client);
     expect(data.sections.flatMap((s) => s.properties).length).toBeGreaterThan(0);
-    expect(JSON.stringify(data)).not.toMatch(/\$\d/);
+    expect(JSON.stringify(data)).not.toMatch(/\$|1,608,409|17\.00/);
   });
 
   it("rethrows a Prismic failure instead of serving an empty listing", async () => {

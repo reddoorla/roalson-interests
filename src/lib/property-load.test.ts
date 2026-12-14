@@ -36,7 +36,7 @@ describe("loadProperty", () => {
     );
     const data = await loadProperty(client, "25331-ih-10-west", url);
     expect(data.property.data.total_price).toBe("Contact Broker");
-    expect(JSON.stringify(data)).not.toMatch(/\$\d/);
+    expect(JSON.stringify(data)).not.toMatch(/\$|4,935,566|8\.50/);
   });
 
   it("404s an archived listing, which has no page anywhere", async () => {

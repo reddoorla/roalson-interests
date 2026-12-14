@@ -184,6 +184,15 @@ describe("withoutPrices", () => {
     expect(p.data.total_price).toBe("$4,935,566");
   });
 
+  it("says Contact Broker when only the unit price is filled", () => {
+    const out = withoutPrices(
+      propertyFixture({ total_price: null, price_per_unit: "$375,000 / acre" }),
+    );
+    expect(out.data.total_price).toBe("Contact Broker");
+    expect(out.data.price_per_unit).toBeNull();
+    expect(propertyFacts(out)).toContainEqual({ label: "Price", value: "Contact Broker" });
+  });
+
   it("leaves an unpriced listing unpriced", () => {
     const out = withoutPrices(propertyFixture({ total_price: null, price_per_unit: "" }));
     expect(out.data.total_price).toBeNull();

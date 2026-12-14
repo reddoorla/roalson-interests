@@ -270,9 +270,10 @@ describe("PropertyDetail", () => {
   });
 
   it("prices the listing under Price and never says Total", () => {
-    const { container } = render(PropertyDetail, { props: { property: propertyFixture() } });
+    const property = propertyFixture({ total_price: "$1,550,000", price_per_unit: "$22.50 / SF" });
+    const { container } = render(PropertyDetail, { props: { property } });
     expect(bulletsOf(container)).toContain("Price: Contact Broker");
-    expect(bulletsOf(container).join(" ")).not.toContain("$");
+    expect(bulletsOf(container).join(" ")).not.toMatch(/\$|1,550,000|22\.50/);
     expect(container.textContent).not.toMatch(/total/i);
   });
 
