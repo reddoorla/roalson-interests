@@ -81,6 +81,8 @@ describe("PropertyDetail", () => {
       (li) => li.textContent?.trim(),
     );
     // Order, not the whole row: a chip a designer adds must not turn this red.
+    expect(items).toContain("Under Contract");
+    expect(items).toContain("New");
     expect(items).toContain("For Lease");
     expect(items.indexOf("For Lease")).toBeGreaterThan(items.indexOf("Under Contract"));
     expect(items.indexOf("For Lease")).toBeGreaterThan(items.indexOf("New"));
