@@ -1,4 +1,5 @@
 import type { PropertyDocument } from "../../prismicio-types";
+import { withoutPrices } from "$lib/property";
 import { groupListings, type ListingSection } from "$lib/property-listing";
 
 /** The minimal client surface the loader needs (see PageClient). */
@@ -27,5 +28,5 @@ export function emptyListing(): ListingData {
  *  rather than baking an empty listing into the build. */
 export async function loadPropertyListing(client: ListingClient): Promise<ListingData> {
   const properties = await client.getAllByType("property");
-  return { ...emptyListing(), sections: groupListings(properties) };
+  return { ...emptyListing(), sections: groupListings(properties.map(withoutPrices)) };
 }

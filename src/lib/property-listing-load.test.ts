@@ -20,6 +20,17 @@ describe("loadPropertyListing", () => {
     expect(data.sections.map((s) => s.id)).toEqual(["all", "land", "improved", "past"]);
   });
 
+  it("hands the page no dollar figure for any listing", async () => {
+    const priced = propertyListingFixture().map((p) => ({
+      ...p,
+      data: { ...p.data, total_price: "$1,608,409", price_per_unit: "$17.00 / SF" },
+    }));
+    const client = { getAllByType: async () => priced } as unknown as ListingClient;
+    const data = await loadPropertyListing(client);
+    expect(data.sections.flatMap((s) => s.properties).length).toBeGreaterThan(0);
+    expect(JSON.stringify(data)).not.toMatch(/\$|1,608,409|17\.00/);
+  });
+
   it("rethrows a Prismic failure instead of serving an empty listing", async () => {
     const wrongRepo = new RepositoryNotFoundError("Repository not found", "https://x", undefined);
     const client = {
