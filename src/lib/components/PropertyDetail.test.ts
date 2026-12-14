@@ -65,7 +65,7 @@ describe("PropertyDetail", () => {
     const items = bulletsOf(container);
     expect(items.some((b) => b.startsWith("Offered for"))).toBe(false);
     expect(items.join(" ")).not.toMatch(/price/i);
-    expect(items).toContain("Building size: 16,700 SF");
+    expect(items).toContain("Building size: 16,700 +/- SF");
     expect(items.some((b) => b.startsWith("Tract"))).toBe(false);
     expect(getByRole("link", { name: /Aerial Map/ })).toBeTruthy();
   });
@@ -272,7 +272,7 @@ describe("PropertyDetail", () => {
   it("prices the listing under Price and never says Total", () => {
     const { container } = render(PropertyDetail, { props: { property: propertyFixture() } });
     expect(bulletsOf(container)).toContain("Price: Contact Broker");
-    expect(bulletsOf(container)).toContain("Price per SF: $22.50");
+    expect(bulletsOf(container).join(" ")).not.toContain("$");
     expect(container.textContent).not.toMatch(/total/i);
   });
 
@@ -288,14 +288,13 @@ describe("PropertyDetail", () => {
       "Great visibility and excellent location in the far NW submarket",
       "Offered for: Sale or Lease",
       "Price: Contact Broker",
-      "Price per SF: $22.50",
-      "Building size: 16,700 SF",
-      "Office: 1,340 SF",
-      "Warehouse: 2,890 SF",
-      "Land: 2.09 acres",
+      "Building size: 16,700 +/- SF",
+      "Office: 1,340 +/- SF",
+      "Warehouse: 2,890 +/- SF",
+      "Land: 2.09 +/- acres",
       "Zoning: C-3, City of Boerne",
-      "Tract 1: 0.721 acres, Under Contract",
-      "Tract 3: 1.369 acres, Available",
+      "Tract 1: 0.721 +/- acres, Under Contract",
+      "Tract 3: 1.369 +/- acres, Available",
     ]);
   });
 });

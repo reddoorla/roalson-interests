@@ -15,6 +15,7 @@ import {
   propertyPackage,
   propertyTracts,
   statusLabel,
+  withoutPrices,
 } from "./property";
 import { propertyFixture } from "./property-fixture";
 
@@ -91,16 +92,15 @@ describe("propertyFacts", () => {
     expect(propertyFacts(propertyFixture())).toEqual([
       { label: "Offered for", value: "Sale or Lease" },
       { label: "Price", value: "Contact Broker" },
-      { label: "Price per SF", value: "$22.50" },
-      { label: "Building size", value: "16,700 SF" },
-      { label: "Office", value: "1,340 SF" },
-      { label: "Warehouse", value: "2,890 SF" },
-      { label: "Land", value: "2.09 acres" },
+      { label: "Building size", value: "16,700 +/- SF" },
+      { label: "Office", value: "1,340 +/- SF" },
+      { label: "Warehouse", value: "2,890 +/- SF" },
+      { label: "Land", value: "2.09 +/- acres" },
       { label: "Zoning", value: "C-3, City of Boerne" },
     ]);
   });
 
-  it("drops the three deal rows with pricing off, for a past project", () => {
+  it("drops the deal rows with pricing off, for a past project", () => {
     const labels = propertyFacts(propertyFixture(), { pricing: false }).map((f) => f.label);
     expect(labels).toEqual(["Building size", "Office", "Warehouse", "Land", "Zoning"]);
   });
@@ -122,33 +122,45 @@ describe("propertyFacts", () => {
   it("keeps a zero — it is a value, not an empty field", () => {
     expect(propertyFacts(propertyFixture({ size_retail_sf: 0 }))).toContainEqual({
       label: "Retail",
-      value: "0 SF",
+      value: "0 +/- SF",
     });
   });
 
   it("says acre, not acres, for exactly one", () => {
     expect(propertyFacts(propertyFixture({ acres: 1 }))).toContainEqual({
       label: "Land",
-      value: "1 acre",
+      value: "1 +/- acre",
     });
   });
 
-  // The client struck "Total" from the price line (Figma 1838699126), so the
-  // total is "Price" and the per-unit row names its unit instead.
-  it("names the per-unit row by the unit the editor typed", () => {
-    const perUnit = (price_per_unit: string) =>
-      propertyFacts(propertyFixture({ transaction_type: null, price_per_unit }))[1];
-    // Every value live in Prismic on 2026-09-30, exactly as spelled there.
-    expect(perUnit("$17.00 / SF")).toEqual({ label: "Price per SF", value: "$17.00" });
-    expect(perUnit("$375.17 / SF")).toEqual({ label: "Price per SF", value: "$375.17" });
-    expect(perUnit("$4.50 / SF")).toEqual({ label: "Price per SF", value: "$4.50" });
-    expect(perUnit("$8.50 / SF")).toEqual({ label: "Price per SF", value: "$8.50" });
-    // Variants an editor could type; none of these is live.
-    expect(perUnit("$8.50/sq. ft.")).toEqual({ label: "Price per SF", value: "$8.50" });
-    expect(perUnit("$375,000 / acre")).toEqual({ label: "Price per acre", value: "$375,000" });
-    expect(perUnit("$40,000 / AC")).toEqual({ label: "Price per acre", value: "$40,000" });
-    expect(perUnit("$18.00 / SF / yr")).toEqual({ label: "Unit price", value: "$18.00 / SF / yr" });
-    expect(perUnit("Call for pricing")).toEqual({ label: "Unit price", value: "Call for pricing" });
+  // Erik, 2026-12-11, from the client call: "All pricing should be changed
+  // from dollars to contact broker." Every price spelling live in Prismic on
+  // 2026-12-11, and variants an editor could type, show the same one row.
+  it("shows Contact Broker in place of any price, and never a figure", () => {
+    const prices = [
+      { total_price: "$1,550,000", price_per_unit: null },
+      { total_price: "$4,935,566", price_per_unit: "$8.50 / SF" },
+      {
+        total_price: "Tract 1: $3,972,672; Tract 2: $4,460,541",
+        price_per_unit: "Tract 1: $24.00 / SF; Tract 2: $16.00 / SF",
+      },
+      { total_price: null, price_per_unit: "$375,000 / acre" },
+      { total_price: "", price_per_unit: "$18.00 / SF / yr" },
+      { total_price: "Contact Broker", price_per_unit: null },
+    ];
+    for (const price of prices) {
+      const facts = propertyFacts(propertyFixture({ transaction_type: null, ...price }));
+      expect(facts[0]).toEqual({ label: "Price", value: "Contact Broker" });
+      expect(facts.filter((f) => /price/i.test(f.label))).toHaveLength(1);
+      expect(JSON.stringify(facts)).not.toContain("$");
+    }
+  });
+
+  it("shows no price row when neither price field is filled", () => {
+    const labels = propertyFacts(propertyFixture({ total_price: " ", price_per_unit: null })).map(
+      (f) => f.label,
+    );
+    expect(labels).not.toContain("Price");
   });
 
   it("never says Total, and never shows two rows with one label", () => {
@@ -161,11 +173,29 @@ describe("propertyFacts", () => {
   });
 });
 
+describe("withoutPrices", () => {
+  it("keeps every dollar figure out of the data a page serialises", () => {
+    const p = propertyFixture({ total_price: "$4,935,566", price_per_unit: "$8.50 / SF" });
+    const out = withoutPrices(p);
+    expect(out.data.total_price).toBe("Contact Broker");
+    expect(out.data.price_per_unit).toBeNull();
+    expect(JSON.stringify(out)).not.toContain("$");
+    // The document it was given is left as Prismic returned it.
+    expect(p.data.total_price).toBe("$4,935,566");
+  });
+
+  it("leaves an unpriced listing unpriced", () => {
+    const out = withoutPrices(propertyFixture({ total_price: null, price_per_unit: "" }));
+    expect(out.data.total_price).toBeNull();
+    expect(out.data.price_per_unit).toBeNull();
+  });
+});
+
 describe("propertyTracts", () => {
   it("carries each tract's own status", () => {
     expect(propertyTracts(propertyFixture())).toEqual([
-      { name: "Tract 1", acres: "0.721 acres", status: "Under Contract" },
-      { name: "Tract 3", acres: "1.369 acres", status: "Available" },
+      { name: "Tract 1", acres: "0.721 +/- acres", status: "Under Contract" },
+      { name: "Tract 3", acres: "1.369 +/- acres", status: "Available" },
     ]);
   });
 
