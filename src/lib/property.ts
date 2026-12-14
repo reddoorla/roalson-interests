@@ -71,32 +71,27 @@ export function propertyHighlights(property: WithPropertyData<"highlights">): st
 }
 
 const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });
-const sf = (n: number) => `${number.format(n)} SF`;
-const acres = (n: number) => `${number.format(n)} ${n === 1 ? "acre" : "acres"}`;
+/** Every acreage and square footage the site prints carries "+/-" after the
+ *  number (Erik, 2026-12-11, from the client call: "anytime there is an
+ *  acreage or square footage number listed"), as the listing packages do:
+ *  "3.0 +/- Acres". The size line an editor types carries it in Prismic. */
+const sf = (n: number) => `${number.format(n)} +/- SF`;
+const acres = (n: number) => `${number.format(n)} +/- ${n === 1 ? "acre" : "acres"}`;
+
+/** What the site shows wherever a listing has a price (Erik, 2026-12-11:
+ *  "all pricing should be changed from dollars to contact broker"). The
+ *  figures stay in Prismic; `withoutPrices` keeps them out of the page. */
+export const CONTACT_BROKER = "Contact Broker";
 
 export interface PropertyFact {
   label: string;
   value: string;
 }
 
-const UNITS: [RegExp, string][] = [
-  [/^(?:sf|sq\.?\s*ft\.?|sqft|square\s+f(?:oo|ee)t)$/i, "SF"],
-  [/^(?:acres?|ac\.?)$/i, "acre"],
-];
-
-/** The per-unit price as its own row: "$375.17 / SF" reads "Price per SF
- *  $375.17", so it never sits under a second "Price" beside the total (the
- *  client struck "Total" from that one, Figma 1838699126). A value whose unit
- *  is not one of these keeps its own words under "Unit price". */
-function unitPrice(value: string): [string, string] {
-  const [, amount, unit] = /^(.*?\S)\s*\/\s*(.+?)$/.exec(value) ?? [];
-  const named = unit && UNITS.find(([re]) => re.test(unit.trim()))?.[1];
-  return named ? [`Price per ${named}`, amount] : ["Unit price", value];
-}
-
 /** The Details tab as label/value rows, in reading order, filled fields only —
  *  an empty field is omitted rather than shown as a dash, because most
- *  listings fill fewer than half of these. `pricing: false` drops the three
+ *  listings fill fewer than half of these. A listing with any price shows
+ *  "Price: Contact Broker" and never the figure. `pricing: false` drops the
  *  deal rows, for a past project. */
 export function propertyFacts(
   property: PropertyDocument,
@@ -104,11 +99,10 @@ export function propertyFacts(
 ): PropertyFact[] {
   const d = property.data;
   const deal = (value: string | null) => (pricing ? value : null);
-  const perUnit = deal(d.price_per_unit?.trim() || null);
+  const priced = Boolean(d.total_price?.trim() || d.price_per_unit?.trim());
   const rows: [string, string | null][] = [
     ["Offered for", deal(d.transaction_type ?? null)],
-    ["Price", deal(d.total_price?.trim() || null)],
-    ...(perUnit ? [unitPrice(perUnit)] : []),
+    ["Price", deal(priced ? CONTACT_BROKER : null)],
     ["Building size", isFilled.number(d.size_total_sf) ? sf(d.size_total_sf) : null],
     ["Office", isFilled.number(d.size_office_sf) ? sf(d.size_office_sf) : null],
     ["Retail", isFilled.number(d.size_retail_sf) ? sf(d.size_retail_sf) : null],
@@ -119,6 +113,22 @@ export function propertyFacts(
   return rows
     .filter((r): r is [string, string] => r[1] !== null)
     .map(([label, value]) => ({ label, value }));
+}
+
+/** The listing with its two price fields replaced, for the page payload:
+ *  SvelteKit serialises a load's data into the HTML, so a figure only hidden
+ *  in the markup would still be in "view source". A filled total or unit
+ *  price becomes "Contact Broker" in `total_price`; `price_per_unit` is
+ *  emptied. The document in Prismic keeps its figures. */
+export function withoutPrices<T extends WithPropertyData<"total_price" | "price_per_unit">>(
+  property: T,
+): T {
+  const d = property.data;
+  const priced = Boolean(d.total_price?.trim() || d.price_per_unit?.trim());
+  return {
+    ...property,
+    data: { ...d, total_price: priced ? CONTACT_BROKER : d.total_price, price_per_unit: null },
+  };
 }
 
 export interface PropertyTract {

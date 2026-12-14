@@ -28,6 +28,17 @@ describe("loadProperty", () => {
     expect(data.property.uid).toBe("25331-ih-10-west");
   });
 
+  // SvelteKit serialises this into the page's HTML, so a price kept only out
+  // of the markup would still show in "view source" (Erik, 2026-12-11).
+  it("hands the page no dollar figure, only Contact Broker", async () => {
+    const client = clientThat(async () =>
+      propertyFixture({ total_price: "$4,935,566", price_per_unit: "$8.50 / SF" }),
+    );
+    const data = await loadProperty(client, "25331-ih-10-west", url);
+    expect(data.property.data.total_price).toBe("Contact Broker");
+    expect(JSON.stringify(data)).not.toMatch(/\$|4,935,566|8\.50/);
+  });
+
   it("404s an archived listing, which has no page anywhere", async () => {
     const client = clientThat(async () => propertyFixture({ listing_state: "Archived" }));
     await expect(loadProperty(client, "25331-ih-10-west", url)).rejects.toMatchObject({
