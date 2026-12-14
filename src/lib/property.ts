@@ -65,15 +65,15 @@ export function statusLabel(
   return status === "Under Contract" || status === "Sold" ? status : null;
 }
 
-/** The detail page's top eyebrow (the operator, 2026-12-14: "For Sale, For
- *  Lease, or For Lease or Sale"), from the `transaction_type` Select, which
- *  Prismic labels "Offered for". The model's "Sale or Lease" reads in his
- *  order. Null for an empty field, for an option this table does not know,
- *  and for a past project or a sold listing, which is no longer offered. */
+/** The detail page's top eyebrow, For Sale, For Lease or For Sale or Lease
+ *  (the operator, 2026-12-14; the combined case in Erik's wording), from the
+ *  `transaction_type` Select, which Prismic labels "Offered for". Null for an
+ *  empty field, for an option this table does not know, and for a past
+ *  project or a sold listing, which is no longer offered. */
 const OFFER_LABELS: Record<string, string> = {
   Sale: "For Sale",
   Lease: "For Lease",
-  "Sale or Lease": "For Lease or Sale",
+  "Sale or Lease": "For Sale or Lease",
 };
 
 export function offerLabel(

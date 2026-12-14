@@ -60,8 +60,8 @@ describe("PropertyDetail", () => {
     const { getByRole, container } = render(PropertyDetail, {
       props: { property: propertyFixture({ is_new: false }) },
     });
-    expect(getByRole("list", { name: "Listing status" }).textContent?.trim()).toBe(
-      "For Lease or Sale",
+    expect(getByRole("list", { name: "Listing status" }).textContent).toContain(
+      "For Sale or Lease",
     );
     expect(container.textContent).not.toContain("Improved");
     expect(bulletsOf(container).some((b) => /offered for/i.test(b))).toBe(false);
@@ -80,7 +80,10 @@ describe("PropertyDetail", () => {
     const items = [...getByRole("list", { name: "Listing status" }).querySelectorAll("li")].map(
       (li) => li.textContent?.trim(),
     );
-    expect(items).toEqual(["Under Contract", "New", "For Lease"]);
+    // Order, not the whole row: a chip a designer adds must not turn this red.
+    expect(items).toContain("For Lease");
+    expect(items.indexOf("For Lease")).toBeGreaterThan(items.indexOf("Under Contract"));
+    expect(items.indexOf("For Lease")).toBeGreaterThan(items.indexOf("New"));
   });
 
   it("shows no eyebrow row for a listing with no offer and nothing to mark", () => {

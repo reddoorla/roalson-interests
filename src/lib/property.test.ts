@@ -88,16 +88,15 @@ describe("propertyHighlights", () => {
   });
 });
 
-// The operator, 2026-12-14: the detail page's top eyebrow reads "For Sale,
-// For Lease, or For Lease or Sale". Prismic's option is "Sale or Lease"; his
-// wording puts Lease first.
+// The operator, 2026-12-14: the detail page's top eyebrow reads For Sale,
+// For Lease, or For Sale or Lease (Erik's wording for the combined case).
 describe("offerLabel", () => {
   it("reads each of the model's Offered for options as the eyebrow", () => {
     const labels = model.json.Details.transaction_type.config.options.map(
       (transaction_type: string) =>
         offerLabel(propertyFixture({ transaction_type: transaction_type as never })),
     );
-    expect(labels).toEqual(["For Sale", "For Lease", "For Lease or Sale"]);
+    expect(labels).toEqual(["For Sale", "For Lease", "For Sale or Lease"]);
   });
 
   it("is null for an empty field", () => {
@@ -111,6 +110,7 @@ describe("offerLabel", () => {
 
   it("is null for an option the model does not declare", () => {
     expect(offerLabel(propertyFixture({ transaction_type: "Rent" as never }))).toBeNull();
+    expect(offerLabel(propertyFixture({ transaction_type: "constructor" as never }))).toBeNull();
   });
 });
 
