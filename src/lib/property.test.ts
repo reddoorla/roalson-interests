@@ -10,6 +10,7 @@ import {
   isListed,
   isPastProject,
   mapsUrl,
+  offerLabel,
   propertyFacts,
   propertyHighlights,
   propertyPackage,
@@ -87,10 +88,35 @@ describe("propertyHighlights", () => {
   });
 });
 
+// The operator, 2026-12-14: the detail page's top eyebrow reads For Sale,
+// For Lease, or For Sale or Lease (Erik's wording for the combined case).
+describe("offerLabel", () => {
+  it("reads each of the model's Offered for options as the eyebrow", () => {
+    const labels = model.json.Details.transaction_type.config.options.map(
+      (transaction_type: string) =>
+        offerLabel(propertyFixture({ transaction_type: transaction_type as never })),
+    );
+    expect(labels).toEqual(["For Sale", "For Lease", "For Sale or Lease"]);
+  });
+
+  it("is null for an empty field", () => {
+    expect(offerLabel(propertyFixture({ transaction_type: null }))).toBeNull();
+  });
+
+  it("is null for a past project or a sold listing: it is no longer offered", () => {
+    expect(offerLabel(propertyFixture({ listing_state: "Past project" }))).toBeNull();
+    expect(offerLabel(propertyFixture({ status: "Sold" }))).toBeNull();
+  });
+
+  it("is null for an option the model does not declare", () => {
+    expect(offerLabel(propertyFixture({ transaction_type: "Rent" as never }))).toBeNull();
+    expect(offerLabel(propertyFixture({ transaction_type: "constructor" as never }))).toBeNull();
+  });
+});
+
 describe("propertyFacts", () => {
   it("lists only filled fields, formatted, in reading order", () => {
     expect(propertyFacts(propertyFixture())).toEqual([
-      { label: "Offered for", value: "Sale or Lease" },
       { label: "Price", value: "Contact Broker" },
       { label: "Building size", value: "16,700 +/- SF" },
       { label: "Office", value: "1,340 +/- SF" },

@@ -25,6 +25,7 @@
     aerialMapUrl,
     detailBullets,
     isPastProject,
+    offerLabel,
     propertyPackage,
     statusLabel,
   } from "$lib/property";
@@ -40,6 +41,9 @@
   const past = $derived(isPastProject(property));
   const status = $derived(past ? "Past project" : statusLabel(property));
   const isNew = $derived(!past && data.is_new);
+  // The eyebrow is the offer, in place of the category (the operator,
+  // 2026-12-14); the listing index already groups by category.
+  const offer = $derived(offerLabel(property));
   const bullets = $derived(detailBullets(property));
   const pkg = $derived(past ? null : propertyPackage(property));
   const map = $derived(aerialMapUrl(property));
@@ -76,7 +80,7 @@
     {/if}
 
     <div class="flex flex-col gap-5 bg-light px-5 pt-5 pb-10 lg:px-10 lg:pt-10">
-      {#if data.category || isNew || status}
+      {#if offer || isNew || status}
         <ul class="flex flex-wrap items-center gap-2.5" aria-label="Listing status">
           {#if status}
             <li class="bg-primary px-2.5 py-2.5 text-light">
@@ -86,8 +90,8 @@
           {#if isNew}
             <li class="bg-primary px-2.5 py-2.5 text-light"><span class="t-h5 block">New</span></li>
           {/if}
-          {#if data.category}
-            <li><span class="t-h5 block text-secondary">{data.category}</span></li>
+          {#if offer}
+            <li><span class="t-h5 block text-secondary">{offer}</span></li>
           {/if}
         </ul>
       {/if}
