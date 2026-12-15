@@ -17,7 +17,7 @@ export const load: PageServerLoad = () => {
     // Taken from the page's opening paragraph, so it claims nothing the policy
     // does not say.
     // tests/smoke/titles-meta.spec.ts (P1-160).
-    meta_description: `What information the ${SITE_NAME} website collects, why, who else receives it, and the choices you have.`,
+    meta_description: `What information the ${SITE_NAME} website collects, why, who else receives it, and some of the choices you have.`,
     noindex: PRIVACY_POLICY_DRAFT,
     privacy: {
       legalName: values.legalName,
