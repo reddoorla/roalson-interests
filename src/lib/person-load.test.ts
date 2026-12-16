@@ -23,6 +23,18 @@ describe("loadPerson", () => {
     expect(data.person.uid).toBe("matt-howard");
   });
 
+  it("answers 404 for a backslash or control character without querying", async () => {
+    let queried = 0;
+    const client = clientThat(async () => {
+      queried++;
+      return personFixture();
+    });
+    for (const uid of ["foo\\", '\\"', "a\nb", "a\tb", "a\rb", "a\u0000b", "a\u007fb"]) {
+      await expect(loadPerson(client, uid, url)).rejects.toMatchObject({ status: 404 });
+    }
+    expect(queried).toBe(0);
+  });
+
   it("turns a Prismic miss into a 404", async () => {
     const client = clientThat(async () => {
       throw new NotFoundError("No documents were returned", "https://x", undefined);
