@@ -81,12 +81,12 @@ source. It is the fastest way to recognise what a thing does.
 | [`map-engine.ts`](../src/lib/map-engine.ts) | — | — | The heavy half of the property map (#13), isolated so it can be a CHUNK |
 | [`map-home.ts`](../src/lib/map-home.ts) | `MAP_HOME`, `MAP_HOME_GROUND`, `MAP_HOME_CREDIT`, `MAP_HOME_FADE_MS` | — | MAP_HOME — the frame every property map OPENS on, and the frame the committed raster placeholder is a picture of (#122) |
 | [`office.ts`](../src/lib/office.ts) | `telHref`, `OFFICE`, `officeAddressLines`, `officePostalAddress`, `officeDirectionsUrl` | 8 | The firm's one office — the ONE place its address and numbers are written. The footer reads it on every page; the contact page and the site's RealEstateAgent JSON-LD are its next two readers. It is structured rather than a list of display lines because `organizationJsonLd` (seo.ts) wants a PostalAddress, and lines cannot be turned back into one |
-| [`page-load.ts`](../src/lib/page-load.ts) | `orNotFound`, `loadPage` | 6 |  |
+| [`page-load.ts`](../src/lib/page-load.ts) | `orNotFound`, `notFoundIfUnqueryable`, `loadPage` | 7 |  |
 | [`page-media-load.ts`](../src/lib/page-media-load.ts) | `loadPropertiesMedia`, `loadPropertiesMasthead` | 8 | The `page_media` singleton: media for pages that have no Prismic document |
 | [`page-meta.ts`](../src/lib/page-meta.ts) | `pageMeta` | 2 |  |
 | [`partners.ts`](../src/lib/partners.ts) | `CONTACT_FALLBACK`, `partnerCards` | 5 | Which partner rows the homepage's "Our Legacy" band can draw, and what each card says (#179) |
 | [`person-fixture.ts`](../src/lib/person-fixture.ts) | `personFixture` | — |  |
-| [`person-load.ts`](../src/lib/person-load.ts) | `loadPerson` | 3 |  |
+| [`person-load.ts`](../src/lib/person-load.ts) | `loadPerson` | 4 |  |
 | [`person-meta.ts`](../src/lib/person-meta.ts) | `personJsonLd`, `personMeta` | 3 |  |
 | [`person.ts`](../src/lib/person.ts) | `emailHref`, `phoneHref`, `isPlaceholderBio`, `personDisplayName` | 6 | A `person` document's contact fields as links. Both are editor TEXT, so both answer null on anything unusable rather than throwing: `office.ts`'s `telHref` throws on purpose for the one hard-coded number, and a throw here would turn a typo in the CMS into a 500 |
 | [`prismicio.ts`](../src/lib/prismicio.ts) | `repositoryName`, `isPlaceholderRepo`, `linkResolver`, `createClient` | 7 |  |
@@ -96,7 +96,7 @@ source. It is the fastest way to recognise what a thing does.
 | [`property-fixture.ts`](../src/lib/property-fixture.ts) | `FIXTURE_PHOTO_PATH`, `withFixturePhoto`, `PROPERTIES_MASTHEAD_FIXTURE`, `propertyFixture`, `propertyListingFixture` | — |  |
 | [`property-listing-load.ts`](../src/lib/property-listing-load.ts) | `LISTING_TITLE`, `LISTING_DESCRIPTION`, `emptyListing`, `loadPropertyListing` | 4 |  |
 | [`property-listing.ts`](../src/lib/property-listing.ts) | `LISTING_SECTIONS`, `PAST_SECTION`, `ALL_SECTION`, `LISTING_VIEWS`, `isCategorySection`, `listingViews`, `viewFromHash`, `listingOrder`, `groupListings` | 16 |  |
-| [`property-load.ts`](../src/lib/property-load.ts) | `ARCHIVED_LISTINGS`, `loadProperty` | 7 |  |
+| [`property-load.ts`](../src/lib/property-load.ts) | `ARCHIVED_LISTINGS`, `loadProperty` | 8 |  |
 | [`property-map.ts`](../src/lib/property-map.ts) | `DEFAULT_MAP_STYLE_URL`, `mapStyleUrl`, `MAP_TILE_HOST`, `sectionPoints`, `slidePoints`, `WORLD_TILE_SIZE`, `worldSize`, `projectX`, `projectY`, `unprojectLng`, `unprojectLat`, `pixelDistance`, `MAP_FRAMES`, `COMPACT_MAX_HEIGHT`, `frameFor`, `MAP_MIN_ZOOM`, `MAP_MAX_ZOOM`, `MAP_ZOOM_STEP_MS`, `MAP_CREDIT_OPEN_MS`, `ACTIVE_PIN_SCALE`, `RESTING_PIN_SCALE`, `DIMMED_PIN_FILL`, `DIMMED_MARKER_OPACITY`, `markerDimmed`, `MAP_HOME`, `homeMarkers`, `homeCamera`, `homeFrames`, `fitCamera`, `CAMERA_FLIGHT_MS`, `PRESS_HOLD_MAX_MS`, `activeTarget`, `cameraMove`, `WHEEL_QUIET_MS`, `WHEEL_SLOP_PX`, `wheelRun`, `clusterPoints`, `expansionZoom`, `clusterSignature`, `PIN_VIEWBOX`, `PIN_PATH`, `PIN_HOLE`, `RI_PIN_VIEWBOX`, `RI_PIN_BOX`, `RI_PIN_BODY`, `RI_PIN_HEAD`, `RI_PIN_MARK`, `PIN_ASPECT`, `clusterDiameter`, `MAP_HOME_CREDIT`, `MAP_HOME_FADE_MS`, `MAP_HOME_GROUND` | 85 | Everything the per-section map knows that is NOT MapLibre (#13) |
 | [`property-meta.ts`](../src/lib/property-meta.ts) | `propertyDescription`, `propertyJsonLd`, `propertyMeta` | 9 |  |
 | [`property.ts`](../src/lib/property.ts) | `PROPERTY_CATEGORIES`, `PROPERTY_STATUSES`, `LISTING_STATES`, `isArchived`, `isPastProject`, `isListed`, `statusLabel`, `offerLabel`, `propertyHighlights`, `CONTACT_BROKER`, `propertyFacts`, `withoutPrices`, `propertyTracts`, `detailBullets`, `propertyPackage`, `mapsUrl`, `aerialMapUrl`, `aerialMapHost` | 29 |  |
@@ -118,4 +118,4 @@ source. It is the fastest way to recognise what a thing does.
 | [`vimeo.ts`](../src/lib/utils/vimeo.ts) | `checkVimeoVideo`, `parseVimeoId` | 11 | True when the Vimeo video exists and is embeddable (oEmbed responds 200) |
 | [`vimeoBackground.svelte.ts`](../src/lib/utils/vimeoBackground.svelte.ts) | `VIMEO_PLAYER_ORIGIN`, `backgroundEmbedSrc`, `VimeoBackground` | 5 | The gate, the heartbeat and the pause flag behind every chrome-less Vimeo background embed in this repo — lifted OUT of VimeoBanner.svelte so the homepage hero could have all three without taking VimeoBanner's markup with them |
 
-100 modules, 1044 tests behind them.
+100 modules, 1047 tests behind them.

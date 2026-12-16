@@ -13910,3 +13910,11 @@ The gate is `tests/smoke/titles-meta.spec.ts` (`@smoke`). It requests every 200 
 Beliefs corrected: `pnpm verify` cannot finish in a cloud container. This repo's Playwright pins a browser build the container does not have, so the axe step and every browser-driven smoke spec fail at `browserType.launch`. Only the request-based specs, the new gate among them, ran locally. CI is the authority for the rest, and it passed.
 
 Landed on `staging`, where `staging--roalson-interests.netlify.app/privacy` serves the description. Production waits for the next staging → main promotion, which is the operator's.
+
+## 2026-12-16 — A backslash or control character in a uid answers 404, not 500 (P1-145)
+
+`https://roalson-interests.netlify.app/foo%5C`, `/team/foo%5C` and `/properties/foo%5C` all answered 500, while a plain miss on each answered 404 (the P1-145 census measured the first; the other two were measured in this session). `@prismicio/client` escapes `"` but not `\` when it builds a query, so uid `foo\` threw a ParsingError, and `orNotFound` rightly rethrows anything that is not a miss. The starter's guard from reddoorla/reddoor-starter#262 (squash `17bd9a9`) became `notFoundIfUnqueryable(uid)` in `$lib/page-load`, beside `orNotFound`, and `loadPage`, `loadPerson` and `loadProperty` each call it before they query. It answers 404 for a backslash or a `\p{Cc}` control character. It is a separate call rather than part of `orNotFound` because `orNotFound` receives the lookup already started, so it cannot stop the query.
+
+Each loader has a new test. Each went red on its own mutant (that loader's call removed): 1 of 19 failed each time. `pnpm verify` passed in two parts, because the a11y step first failed on a Playwright browser build missing from the container: lint, check and build ran in the first run, and a11y, 1809 unit tests and 78 `@smoke` ran after `playwright install chromium`. `docs/COMPONENTS.md` was regenerated.
+
+Lands on `staging`. Production gets it at the operator's next staging → main promotion.
