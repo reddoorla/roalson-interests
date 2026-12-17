@@ -35,6 +35,16 @@ export async function orNotFound<T>(lookup: Promise<T>): Promise<T> {
   }
 }
 
+/** Answer 404 before any query when a uid holds a backslash or a control
+ *  character. No Prismic uid can hold one, and @prismicio/client does not
+ *  escape `\` when it builds the query, so `/foo%5C` (uid `foo\`) would
+ *  otherwise throw a ParsingError, which orNotFound rightly rethrows, and the
+ *  page would answer 500. Every loader that takes a uid from the URL calls
+ *  this first. (Ported from reddoorla/reddoor-starter#262, 2026-12-16.) */
+export function notFoundIfUnqueryable(uid: string): void {
+  if (/[\\\p{Cc}]/u.test(uid)) error(404, "Page not found");
+}
+
 /** Load one `page` document and the layout's head payload for it, with every
  *  linked field its slices' models ask for embedded ($lib/fetch-links) and its
  *  document links resolved (see withDocumentLinks).
@@ -42,6 +52,7 @@ export async function orNotFound<T>(lookup: Promise<T>): Promise<T> {
  *  (The route loaders answer 404 themselves on the placeholder repo before
  *  calling this, so an unconfigured clone still builds.) */
 export async function loadPage(client: PageClient, uid: string) {
+  notFoundIfUnqueryable(uid);
   const page = withDocumentLinks(
     await orNotFound(client.getByUID("page", uid, { fetchLinks: PAGE_FETCH_LINKS })),
     linkResolver,
