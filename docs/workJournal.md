@@ -13918,3 +13918,7 @@ Landed on `staging`, where `staging--roalson-interests.netlify.app/privacy` serv
 Each loader has a new test. Each went red on its own mutant (that loader's call removed): 1 of 19 failed each time. `pnpm verify` passed in two parts, because the a11y step first failed on a Playwright browser build missing from the container: lint, check and build ran in the first run, and a11y, 1809 unit tests and 78 `@smoke` ran after `playwright install chromium`. `docs/COMPONENTS.md` was regenerated.
 
 Lands on `staging`. Production gets it at the operator's next staging → main promotion.
+
+## 2026-12-19 — The privacy page's Turnstile clause keeps its space ("your message and is used", not "messageand")
+
+Ported from reddoorla/reddoor-starter#263. Svelte 5 trims whitespace at a block's edge, so the line break between `{#if s.turnstile}` and "and" vanished, and with Turnstile on a visitor read "goes to Reddoor with your messageand is used to confirm the form came from a real browser". "message" now sits inside both branches, so the space is inside a text node; the lawyer's wording is otherwise unchanged. The starter's test came with it: it asserts the full phrase with Turnstile on and off, and it fails on the old page (1 of 15 or 16).
