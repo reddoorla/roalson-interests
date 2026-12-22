@@ -7,7 +7,7 @@ import {
   officePostalAddress,
   telHref,
 } from "./office";
-import { organizationJsonLd } from "./seo";
+import { organizationJsonLd, PRERENDER_PLACEHOLDER_ORIGIN } from "./seo";
 
 describe("OFFICE", () => {
   // The comp prints "7825" — four digits — on every frame. The client's live
@@ -81,10 +81,19 @@ describe("officeJsonLd", () => {
       telephone: OFFICE.phone.href.replace("tel:", ""),
       address: { "@type": "PostalAddress", addressCountry: "US", ...officePostalAddress() },
     });
-    // The number in E.164, which is what schema.org asks of `telephone`.
+    // The number with its country and area code, as Google's LocalBusiness
+    // guidance asks of `telephone`.
     expect(
       (officeJsonLd(new URL("https://example.com/")) as { telephone: string }).telephone,
     ).toMatch(/^\+1\d{10}$/);
+  });
+
+  it("carries the production origin on a prerendered page, never kit's placeholder", () => {
+    const jsonLd = officeJsonLd(
+      { origin: PRERENDER_PLACEHOLDER_ORIGIN },
+      "https://roalson.example",
+    );
+    expect((jsonLd as { url: string }).url).toBe("https://roalson.example/");
   });
 });
 

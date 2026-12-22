@@ -58,14 +58,14 @@ export function officePostalAddress(): NonNullable<OrganizationInput["address"]>
 }
 
 /** The firm as schema.org's RealEstateAgent, for the head of the home and
- *  contact pages (the layout's <Seo> renders a load's `jsonLd`). Every value is
- *  one this page already prints; `url` is the home page on the origin
- *  canonicals carry. */
-export function officeJsonLd(url: Pick<URL, "origin">): object {
+ *  contact pages (the layout's <Seo> renders a load's `jsonLd`). The name, phone
+ *  and address are the ones the footer prints; `url` is the home page on the origin
+ *  canonicals carry (`buildOrigin` is `siteOrigin`'s, for tests). */
+export function officeJsonLd(url: Pick<URL, "origin">, buildOrigin?: string | null): object {
   return organizationJsonLd({
     type: "RealEstateAgent",
     name: SITE_NAME,
-    url: `${siteOrigin(url)}/`,
+    url: `${siteOrigin(url, buildOrigin)}/`,
     telephone: OFFICE.phone.href.slice("tel:".length),
     address: officePostalAddress(),
   });
