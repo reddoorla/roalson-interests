@@ -286,14 +286,15 @@ entry is what survives it.
   "Contact Broker" (Erik, 2026-12-11). The figures stay in Prismic;
   `withoutPrices` in `src/lib/property.ts` keeps them out of the page payload,
   so load a listing through `property-load.ts` or `property-listing-load.ts`,
-  never around them. The home page embeds listings a third way, through
+  never around them. Pages built from slices embed listings a third way, through
   `PAGE_FETCH_LINKS` in `src/lib/fetch-links.ts`, which names no price field:
   never add one there.
-- **The gate names live Prismic documents.** `package.json`
-  `reddoor.a11yRoutes` and `tests/smoke/routes.ts` hardcode the same two team
-  UIDs and one listing UID each (a different listing in each file, so four
-  documents). If an editor renames or unpublishes one, CI goes red on every
-  PR with nothing pointing at the content change.
+- **The gate names live Prismic documents.** Team and listing UIDs are
+  hardcoded in `package.json` `reddoor.a11yRoutes`, in
+  `tests/smoke/routes.ts`, and in `src/lib/legacy-redirects.ts`, whose every
+  target a `@smoke` spec requires to answer 200. If an editor renames,
+  archives or unpublishes one, CI goes red on every PR with nothing pointing
+  at the content change.
 - **This repository is public.** The client's marketing PDFs and photographs
   go to Prismic, never into git (`.gitignore`, `/.feature-images/`).
 - **`tools/listing-packages/` is an offline tool**, not part of `pnpm build`:
