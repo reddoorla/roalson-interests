@@ -272,8 +272,9 @@ commits were still landing on its branch orphaned them silently, with no CI and
 nothing on main; and a PR stacked on another PR's branch was auto-closed when
 that base was deleted, and **a closed PR whose base is gone cannot be reopened**.
 
-Branch each batch off `staging` (see "This site" below). And when work is in flight across a pause — a
-session limit, a compaction, a crash — the journal entry is what survives it.
+Branch each batch off `staging` (see "This site" below). And when work is in
+flight across a pause — a session limit, a compaction, a crash — the journal
+entry is what survives it.
 
 ## This site
 
@@ -285,11 +286,14 @@ session limit, a compaction, a crash — the journal entry is what survives it.
   "Contact Broker" (Erik, 2026-12-11). The figures stay in Prismic;
   `withoutPrices` in `src/lib/property.ts` keeps them out of the page payload,
   so load a listing through `property-load.ts` or `property-listing-load.ts`,
-  never around them.
+  never around them. The home page embeds listings a third way, through
+  `PAGE_FETCH_LINKS` in `src/lib/fetch-links.ts`, which names no price field:
+  never add one there.
 - **The gate names live Prismic documents.** `package.json`
-  `reddoor.a11yRoutes` and `tests/smoke/routes.ts` hardcode two team UIDs and
-  one listing UID. If an editor renames or unpublishes one, CI goes red on
-  every PR with nothing pointing at the content change.
+  `reddoor.a11yRoutes` and `tests/smoke/routes.ts` hardcode the same two team
+  UIDs and one listing UID each (a different listing in each file, so four
+  documents). If an editor renames or unpublishes one, CI goes red on every
+  PR with nothing pointing at the content change.
 - **This repository is public.** The client's marketing PDFs and photographs
   go to Prismic, never into git (`.gitignore`, `/.feature-images/`).
 - **`tools/listing-packages/` is an offline tool**, not part of `pnpm build`:
