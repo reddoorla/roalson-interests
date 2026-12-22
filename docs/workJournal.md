@@ -13932,3 +13932,15 @@ Two comments were corrected. `.env.example` named `svelte.config.js`, which `scr
 Belief corrected, twice. The finding also called `vitest-map-engine-stub.ts`'s comment false, because it says the map engine "is measured on a production build by `tests/interaction/property-map.spec.ts`" and #213 (open, filed 2026-09-30) says that spec cannot run on one. I rewrote the comment from the issue's title without reading the spec, and review round 1 caught it on two lenses: since #225 the spec has `LIVE_PROPERTIES = "/properties"` for the cases that must hold on a production build, and documents the preview run (`VITE_REDDOOR_GATE_FIXTURES=1 REDDOOR_GATE_SERVER=preview`). The original comment stands and that file is not in this PR; #213 is what looks stale. Round 1 also caught my first count of the hardcoded documents, "two team UIDs and one listing UID": the two files name different listings. I corrected it to "four documents", and round 2 caught that too: `src/lib/legacy-redirects.ts` hardcodes 22 listing UIDs, 20 of them in neither of the other two files, and `tests/smoke/legacy-redirects.spec.ts` gates on each. The section now names the three places and gives no count, since a count is the part that kept being wrong.
 
 Docs and comments only: no code path, test or rendered byte changes. Lands on `staging`.
+
+## 2026-12-22 — Three overrides that matched nothing, and two `allowBuilds` lines with no package, are gone (F03-47)
+
+The Reddoor-wide review (slice F03, finding F03-47) ran `pnpm why` on each pin in `pnpm-workspace.yaml`. The three range-scoped overrides of 2026-11-05 (P1-101) no longer match anything: the lockfile holds undici 8.14.0 against a pin on `>=8.0.0 <8.12.2`, brace-expansion 5.1.0 against `>=4.0.0 <5.0.11`, and source-map-js 1.3.0 against `>=1.0.0 <1.2.2`. `allowBuilds` named `@scarf/scarf` and `protobufjs`, and the lockfile has no entry for either (control: `sharp` has three). Every pin is a line someone has to re-justify, so the five are deleted, with a note where the three were.
+
+What proves nothing moved: `pnpm install --lockfile-only` changed three lines of `pnpm-lock.yaml`, the three entries in its own `overrides:` list, and no resolved version. `pnpm install --frozen-lockfile` passes on the new lockfile and fails on the old one with `ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`, which is why the lockfile is in this PR at all. `pnpm audit` reads the same before and after: 9 vulnerabilities, 1 low, 7 moderate, 1 high.
+
+That audit line is itself news. The review measured 4 this morning (1 low, 3 moderate, all css-what). The 9 are css-what, minimatch and domutils, and the high is on domutils; none of them is reached by an override this PR touches, and none is fixed here. It is recorded in the review's fixes file for whoever takes F03-48.
+
+Kept: the `sharp` override (imagetools-core 6 still declares `^0.33.1`) and `axe-core: 4.14.0` (#402). `minimumReleaseAge: 0` is untouched; whether pnpm's own release-age hold should be on is a fleet choice.
+
+Lands on `staging`.
