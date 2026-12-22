@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { OFFICE } from "$lib/office";
+import { OFFICE, officeJsonLd } from "$lib/office";
 
 // Mutated in place (never reassigned) so the module keeps the reference the
 // factory captured — the pattern health/server.test.ts uses.
@@ -56,7 +56,10 @@ beforeEach(() => {
 
 describe("/contact load", () => {
   it("claims the dark first band, titles the page as the masthead does, and stays dynamic", () => {
-    const data = load({} as never) as Record<string, unknown>;
+    const url = new URL("https://example.com/contact");
+    const data = load({ url } as never) as Record<string, unknown>;
+    // The firm's structured data rides to the layout's <Seo> with the rest.
+    expect(data.jsonLd).toEqual(officeJsonLd(url));
     // nav-over.test.ts holds the LITERAL in this file to the page's markup;
     // this holds what the layout actually receives.
     expect(data.navOver).toBe("dark");
@@ -68,7 +71,9 @@ describe("/contact load", () => {
 
   it("plants a fresh fill-timing token on every request", () => {
     const before = Date.now();
-    const { formTs } = load({} as never) as { formTs: number };
+    const { formTs } = load({ url: new URL("https://example.com/contact") } as never) as {
+      formTs: number;
+    };
     expect(formTs).toBeGreaterThanOrEqual(before);
     expect(formTs).toBeLessThanOrEqual(Date.now());
   });

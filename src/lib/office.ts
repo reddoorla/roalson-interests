@@ -1,6 +1,7 @@
 // The firm's one office — the ONE place its address and numbers are written.
-// The footer reads it on every page; the contact page and the site's
-// RealEstateAgent JSON-LD are its next two readers. It is structured rather
+// The footer reads it on every page, the contact page prints it, and the
+// RealEstateAgent JSON-LD on the home and contact pages (`officeJsonLd`, below)
+// is built from it. It is structured rather
 // than a list of display lines because `organizationJsonLd` (seo.ts) wants a
 // PostalAddress, and lines cannot be turned back into one.
 //
@@ -12,7 +13,7 @@
 // the footer of every listing page). The comp dropped a digit; this follows
 // the client. office.test.ts pins the five digits so a "fix" back to the comp
 // goes red.
-import type { OrganizationInput } from "$lib/seo";
+import { organizationJsonLd, siteOrigin, SITE_NAME, type OrganizationInput } from "$lib/seo";
 
 /** A US number as people read it → the `tel:` href a phone dials. Derived, so
  *  the link cannot drift from the digits printed beside it. Throws on anything
@@ -54,6 +55,20 @@ export function officePostalAddress(): NonNullable<OrganizationInput["address"]>
     addressRegion: OFFICE.region,
     postalCode: OFFICE.postalCode,
   };
+}
+
+/** The firm as schema.org's RealEstateAgent, for the head of the home and
+ *  contact pages (the layout's <Seo> renders a load's `jsonLd`). Every value is
+ *  one this page already prints; `url` is the home page on the origin
+ *  canonicals carry. */
+export function officeJsonLd(url: Pick<URL, "origin">): object {
+  return organizationJsonLd({
+    type: "RealEstateAgent",
+    name: SITE_NAME,
+    url: `${siteOrigin(url)}/`,
+    telephone: OFFICE.phone.href.slice("tel:".length),
+    address: officePostalAddress(),
+  });
 }
 
 /** A plain Google Maps link to the building — no API key, no script, no CSP

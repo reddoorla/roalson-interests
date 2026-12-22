@@ -3,6 +3,7 @@ import {
   OFFICE,
   officeAddressLines,
   officeDirectionsUrl,
+  officeJsonLd,
   officePostalAddress,
   telHref,
 } from "./office";
@@ -67,6 +68,23 @@ describe("officePostalAddress", () => {
       addressRegion: "TX",
       postalCode: "78258",
     });
+  });
+});
+
+describe("officeJsonLd", () => {
+  it("is a RealEstateAgent carrying the office module's own phone and address", () => {
+    expect(officeJsonLd(new URL("https://example.com/contact?utm_source=x"))).toEqual({
+      "@context": "https://schema.org",
+      "@type": "RealEstateAgent",
+      name: "Roalson Interests",
+      url: "https://example.com/",
+      telephone: OFFICE.phone.href.replace("tel:", ""),
+      address: { "@type": "PostalAddress", addressCountry: "US", ...officePostalAddress() },
+    });
+    // The number in E.164, which is what schema.org asks of `telephone`.
+    expect(
+      (officeJsonLd(new URL("https://example.com/")) as { telephone: string }).telephone,
+    ).toMatch(/^\+1\d{10}$/);
   });
 });
 

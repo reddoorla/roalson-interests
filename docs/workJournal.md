@@ -13944,3 +13944,17 @@ That audit line is itself news. The review measured 4 this morning (1 low, 3 mod
 Kept: the `sharp` override (imagetools-core 6 still declares `^0.33.1`) and `axe-core: 4.14.0` (#402). `minimumReleaseAge: 0` is untouched; whether pnpm's own release-age hold should be on is a fleet choice.
 
 Lands on `staging`.
+
+## 2026-12-22 — The home and contact pages say who the firm is, in structured data (F03-43)
+
+The Reddoor-wide review (slice F03, finding F03-43) counted `application/ld+json` blocks on the live site: 0 on the home page, 0 on contact, 1 on a listing. The pieces to fix that were already written and had no caller: `organizationJsonLd` in `seo.ts`, and `officePostalAddress` in `office.ts`, whose header had promised "the site's RealEstateAgent JSON-LD" as a reader since the footer was built.
+
+`office.ts` gains `officeJsonLd(url)`: a schema.org `RealEstateAgent` with the site name, the home page's URL on the origin canonicals carry (`siteOrigin`), the office phone and the office address. The home load and the contact load each return it as `jsonLd`, the field the layout's `<Seo>` already renders for listings and team members. Nothing is typed a second time: the phone is the office module's `tel:` href with the scheme cut off, which is the `+1` and ten digits form schema.org asks for, and the address is `officePostalAddress()`. Every value is one the page already prints in its footer, so the block publishes nothing new.
+
+Nothing a visitor sees changes: one `<script type="application/ld+json">` in the `<head>` of two pages.
+
+Tests: `office.test.ts` pins the whole object, the contact load test and a new home load test each hold the load's `jsonLd` to `officeJsonLd(url)`. Four mutants, each 1 of 110 red: the home line removed, the contact line removed, the type changed to `Organization`, the phone given in its display form. The two existing contact load tests called `load({})`; they now pass a `url`, because the load reads it.
+
+Not done: no `logo`, `sameAs`, opening hours or geo coordinates. The site has no social profiles on it and the hours are not printed anywhere, so there was nothing to read them from; a logo wants a raster the client has agreed to, which is a content question.
+
+Lands on `staging`.
