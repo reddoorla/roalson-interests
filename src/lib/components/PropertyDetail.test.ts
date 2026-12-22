@@ -33,6 +33,13 @@ describe("PropertyDetail", () => {
     expect(getByRole("img").getAttribute("alt")).toContain("limestone office building");
   });
 
+  it("asks the browser to fetch the photo first: it is the listing page's largest paint", () => {
+    const { getByRole } = render(PropertyDetail, {
+      props: { property: propertyFixture() },
+    });
+    expect(getByRole("img").getAttribute("fetchpriority")).toBe("high");
+  });
+
   it("links back to the listing", () => {
     const { getByRole } = render(PropertyDetail, { props: { property: propertyFixture() } });
     expect(getByRole("link", { name: "All properties" }).getAttribute("href")).toBe("/properties");

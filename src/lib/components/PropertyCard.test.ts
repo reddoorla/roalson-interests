@@ -42,6 +42,15 @@ describe("PropertyCard", () => {
     );
   });
 
+  it("loads its photo lazily: /properties renders every listing's card, most out of view", () => {
+    const { container } = render(PropertyCard, {
+      props: { property: propertyFixture(), variant: "cream", layout: "column" },
+    });
+    const img = container.querySelector("img");
+    expect(img?.getAttribute("loading")).toBe("lazy");
+    expect(img?.getAttribute("decoding")).toBe("async");
+  });
+
   it("shows a past project as photo, address and bullets only — no badges, size or link", () => {
     const { container, getAllByRole, getByRole, queryAllByRole, queryByRole, queryByText } = render(
       PropertyCard,

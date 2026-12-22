@@ -75,6 +75,7 @@
           widths={cappedWidths(data.feature_image)}
           sizes="(min-width: 1024px) 50vw, 100vw"
           class="size-full object-cover"
+          fetchpriority="high"
         />
       </div>
     {/if}
