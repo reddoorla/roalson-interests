@@ -15,6 +15,10 @@ overrides:
   # (P1-101). Each was range-scoped to vulnerable versions, and the tree had moved past every
   # range on its own (undici 8.14.0, brace-expansion 5.1.0, source-map-js 1.3.0), so they
   # matched nothing. Removing them left the lockfile's resolved versions unchanged.
+  # If `pnpm audit` reports one again, re-pin it then. The same day `@scarf/scarf` and `protobufjs`
+  # left allowBuilds, with no package behind either; pnpm fails the install
+  # (ERR_PNPM_IGNORED_BUILDS) on a package with a build script and no entry, so a return of
+  # either shows as a red install, not a silent build.
   # Removed 2026-11-05 with Slice Machine itself (P1-101, the Prismic CLI move), because
   # `pnpm why` found no path left to any of them: proxy-addr, joi, follow-redirects and
   # body-parser (P1-101's own pins), and qs and uuid (2026-07-14), all reached only through
