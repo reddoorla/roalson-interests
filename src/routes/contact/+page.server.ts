@@ -1,6 +1,6 @@
 import * as env from "$app/env/private";
 import { createIngestAction } from "@reddoorla/maintenance/forms";
-import { OFFICE } from "$lib/office";
+import { OFFICE, officeJsonLd } from "$lib/office";
 import { replyCopyFor } from "$lib/server/reply-copy";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -12,7 +12,7 @@ export const prerender = false;
 // Plant a per-request timestamp for the bot timing screen. `title` and
 // `meta_description` flow to the root layout's <Seo> (static routes set head
 // via data, not their own tags).
-export const load: PageServerLoad = () => ({
+export const load: PageServerLoad = ({ url }) => ({
   formTs: Date.now(),
   title: "Contact Us",
   meta_description: `Contact Roalson Interests about commercial real estate in San Antonio and across Texas — call ${OFFICE.phone.display} or send us a message.`,
@@ -25,6 +25,8 @@ export const load: PageServerLoad = () => ({
   // The top of that band, for the ground above the document (`.canvas-top` in
   // app.css): PageMasthead's gradient starts on garnet (`from-primary`).
   canvasTop: "primary" as const,
+  // The firm as structured data, in the head only (see office.ts).
+  jsonLd: officeJsonLd(url),
 });
 
 export const actions: Actions = {

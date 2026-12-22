@@ -13944,3 +13944,17 @@ That audit line is itself news. The review measured 4 this morning (1 low, 3 mod
 Kept: the `sharp` override (imagetools-core 6 still declares `^0.33.1`) and `axe-core: 4.14.0` (#402). `minimumReleaseAge: 0` is untouched; whether pnpm's own release-age hold should be on is a fleet choice.
 
 Lands on `staging`.
+
+## 2026-12-22 — The home and contact pages say who the firm is, in structured data (F03-43)
+
+The Reddoor-wide review (slice F03, finding F03-43) counted `application/ld+json` blocks on the live site: 0 on the home page, 0 on contact, 1 on a listing. The pieces to fix that were already written and had no caller outside their tests: `organizationJsonLd` in `seo.ts`, and `officePostalAddress` in `office.ts`, whose header had promised "the site's RealEstateAgent JSON-LD" as a reader since the footer was built.
+
+`office.ts` gains `officeJsonLd(url)`: a schema.org `RealEstateAgent` with the site name, the home page's URL on the origin canonicals carry (`siteOrigin`), the office phone and the office address. The home load and the contact load each return it as `jsonLd`, the field the layout's `<Seo>` already renders for listings and team members. Nothing is typed a second time: the phone is the office module's `tel:` href with the scheme cut off, which is the `+1` and ten digits form, carrying the country and area code Google's LocalBusiness guidance asks for, and the address is `officePostalAddress()`. The name, phone and address are the ones the footer of the same page prints; the only additions are the country (`US`, the helper's default) and the site's own home URL. Nothing private is published.
+
+Nothing a visitor sees changes: one `<script type="application/ld+json">` in the `<head>` of two pages.
+
+Tests: `office.test.ts` pins the whole object, the contact load test and a new home load test each hold the load's `jsonLd` to `officeJsonLd(url)`. Four mutants, each 1 of 110 red: the home line removed, the contact line removed, the type changed to `Organization`, the phone given in its display form. The wiring review found a fifth that stayed green: `url.origin` in place of `siteOrigin(url)`, which would ship kit's `http://sveltekit-prerender/` on the prerendered home page. `officeJsonLd` now takes `siteOrigin`'s `buildOrigin` so a test can hold the swap, and that mutant is red too. The two existing contact load tests called `load({})`; they now pass a `url`, because the load reads it.
+
+Not done: no `logo`, `sameAs`, opening hours or geo coordinates. The site has no social profiles on it and the hours are not printed anywhere, so there was nothing to read them from; a logo wants a raster the client has agreed to, which is a content question.
+
+Lands on `staging`.
