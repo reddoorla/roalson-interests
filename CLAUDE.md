@@ -272,8 +272,29 @@ commits were still landing on its branch orphaned them silently, with no CI and
 nothing on main; and a PR stacked on another PR's branch was auto-closed when
 that base was deleted, and **a closed PR whose base is gone cannot be reopened**.
 
-Branch each batch off `main`. And when work is in flight across a pause — a
+Branch each batch off `staging` (see "This site" below). And when work is in flight across a pause — a
 session limit, a compaction, a crash — the journal entry is what survives it.
+
+## This site
+
+- **PRs go into `staging`; branch off `staging`.** `main` is production.
+  `main-gate.yml` fails any PR into `main` whose head is not `staging` or a
+  labelled Renovate patch or minor. Promoting `staging` to `main` is the
+  operator's.
+- **Prices are never shown.** Wherever a listing has a price the site prints
+  "Contact Broker" (Erik, 2026-12-11). The figures stay in Prismic;
+  `withoutPrices` in `src/lib/property.ts` keeps them out of the page payload,
+  so load a listing through `property-load.ts` or `property-listing-load.ts`,
+  never around them.
+- **The gate names live Prismic documents.** `package.json`
+  `reddoor.a11yRoutes` and `tests/smoke/routes.ts` hardcode two team UIDs and
+  one listing UID. If an editor renames or unpublishes one, CI goes red on
+  every PR with nothing pointing at the content change.
+- **This repository is public.** The client's marketing PDFs and photographs
+  go to Prismic, never into git (`.gitignore`, `/.feature-images/`).
+- **`tools/listing-packages/` is an offline tool**, not part of `pnpm build`:
+  it regenerates the property packages (the listing PDFs). Its `README.md`
+  says how.
 
 ## Orientation
 

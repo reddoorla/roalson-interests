@@ -21,8 +21,9 @@
 //
 // The real module's own correctness — that the worker URL is emitted,
 // same-origin, and that the map draws under the shipped CSP — is not something
-// jsdom could have told us anyway. It is measured on a production build by
-// tests/interaction/property-map.spec.ts and recorded in docs/workJournal.md.
+// jsdom could have told us anyway. tests/interaction/property-map.spec.ts covers
+// the map on the dev server only: it drives /dev routes, which a production
+// build does not serve (#213).
 const unavailable = () => {
   throw new Error(
     "maplibre-gl is not available under Vitest (no WebGL2 in jsdom). " +
