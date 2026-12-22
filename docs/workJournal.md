@@ -13958,3 +13958,17 @@ Tests: `office.test.ts` pins the whole object, the contact load test and a new h
 Not done: no `logo`, `sameAs`, opening hours or geo coordinates. The site has no social profiles on it and the hours are not printed anywhere, so there was nothing to read them from; a logo wants a raster the client has agreed to, which is a content question.
 
 Lands on `staging`.
+
+## 2026-12-22 — Six static files stop revalidating on every view (F03-60)
+
+The Reddoor-wide review (slice F03, finding F03-60) read the cache headers. `netlify.toml` gave the five icons a week and `/_app/immutable/*` a year; every other file in `static/` got Netlify's default, `public,max-age=0,must-revalidate`, which is a conditional request each time a page uses it. Measured on `staging` before this change: `/map-style.json` (98,142 bytes), `/map-home-full.webp` (83,232), `/map-home-compact.webp` (29,142), `/logo.svg` (11,700), `/logo-reverse.svg` (11,696) and `/og-card-aa09dd5f.png` (23,591) all answered that default; `/favicon.svg`, the control, answered `public,max-age=604800`.
+
+Six rules, each naming one path. The map style, the two map stills and the two logos get a day: their names carry no hash, so a day is how long a correction made in place can go unseen. The share card gets a year and `immutable`, which is honest for it alone, because `og-card.test.ts` already holds its name to a hash of its bytes.
+
+Paths are spelled out because a path rule is the form already proven in this file. The cost is that a rule does not follow a rename, and the card is renamed whenever it is re-composed. A new test in `og-card.test.ts` requires `netlify.toml` to carry exactly one `/og-card-` rule, for `DEFAULT_OG_IMAGE`, with the year-and-immutable value; renaming the card without the rule fails `ci / ci`. Mutant: pointing the rule at `/og-card-00000000.png` turns it red.
+
+One defect made and caught before the push. The rules first sat above the `/_app/immutable/*` block, and `favicon.test.ts` went red: "/icon-512.png is pinned immutable". Its parser takes everything up to the next `[` as a block's body, so my comment, which contains the word, counted as part of the icon rule before it. The rules now sit at the end of the file. The parser's reach is worth knowing: a comment placed after an icon rule is read as that rule.
+
+Not done: the two PDFs in `static/` keep the default, since a disclosure notice replaced in place should be seen at once. `site.webmanifest` also keeps it.
+
+What a visitor sees: nothing different. A return view within a day skips five conditional requests. Lands on `staging`.

@@ -53,3 +53,41 @@
     for = "/_app/immutable/*"
     [headers.values]
         Cache-Control = "public, max-age=31536000, immutable"
+
+# Static files outside `/_app/immutable` (F03-60). Without a rule Netlify
+# answers `max-age=0, must-revalidate`, so each was a conditional request on
+# every view. Paths are spelled out: none of these names is matched by a
+# pattern, so a file added later gets no rule until someone writes one.
+#
+# The share card's name carries a hash of its bytes (og-card.test.ts holds it to
+# that, and to this rule), so a year and `immutable` are true of it.
+[[headers]]
+    for = "/og-card-aa09dd5f.png"
+    [headers.values]
+        Cache-Control = "public, max-age=31536000, immutable"
+
+# The names below carry no hash. A day bounds a correction made in place.
+[[headers]]
+    for = "/map-style.json"
+    [headers.values]
+        Cache-Control = "public, max-age=86400"
+
+[[headers]]
+    for = "/map-home-full.webp"
+    [headers.values]
+        Cache-Control = "public, max-age=86400"
+
+[[headers]]
+    for = "/map-home-compact.webp"
+    [headers.values]
+        Cache-Control = "public, max-age=86400"
+
+[[headers]]
+    for = "/logo.svg"
+    [headers.values]
+        Cache-Control = "public, max-age=86400"
+
+[[headers]]
+    for = "/logo-reverse.svg"
+    [headers.values]
+        Cache-Control = "public, max-age=86400"
