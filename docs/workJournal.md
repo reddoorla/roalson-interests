@@ -13922,3 +13922,65 @@ Lands on `staging`. Production gets it at the operator's next staging → main p
 ## 2026-12-19 — The privacy page's Turnstile clause keeps its space ("your message and is used", not "messageand")
 
 Ported from reddoorla/reddoor-starter#263. Svelte 5 trims whitespace at a block's edge, so the line break between `{#if s.turnstile}` and "and" vanished, and with Turnstile on a visitor read "goes to Reddoor with your messageand is used to confirm the form came from a real browser". "message" now sits inside both branches, so the space is inside a text node; the lawyer's wording is otherwise unchanged. The starter's test came with it: it asserts the full phrase with Turnstile on and off, and it fails on the old page (1 of 15 or 16).
+
+## 2026-12-22 — CLAUDE.md says PRs go to `staging`, and two comments stop describing things that are gone (F03-50)
+
+The Reddoor-wide review (slice F03, finding F03-50) found that this file told agents to "branch each batch off `main`" while never naming `staging` at all (`grep -c -i staging CLAUDE.md` was 0), and `main-gate.yml` fails any PR into `main` whose head is not `staging` or a labelled Renovate branch. An agent that followed the file would open a PR the gate refuses. The line now says `staging`, and a new "This site" section holds the five things a session here could not learn from the template's rules: where PRs go; that prices are never shown and `withoutPrices` is what keeps them out of the page payload; that the gate hardcodes live Prismic UIDs in three places (`package.json` `reddoor.a11yRoutes`, `tests/smoke/routes.ts`, and the redirect targets in `src/lib/legacy-redirects.ts`, which a `@smoke` spec requires to answer 200); that the repository is public; and what `tools/listing-packages/` is.
+
+Two comments were corrected. `.env.example` named `svelte.config.js`, which `scripts/kit-config.test.ts` forbids; the config is `sveltekit.config.js`. `src/lib/server/reply-copy.ts` said `form_replies` is absent from the generated types; `prismicio-types.d.ts` has it, and the cast stays only because the reader takes `(type: string)`.
+
+Belief corrected, twice. The finding also called `vitest-map-engine-stub.ts`'s comment false, because it says the map engine "is measured on a production build by `tests/interaction/property-map.spec.ts`" and #213 (open, filed 2026-09-30) says that spec cannot run on one. I rewrote the comment from the issue's title without reading the spec, and review round 1 caught it on two lenses: since #225 the spec has `LIVE_PROPERTIES = "/properties"` for the cases that must hold on a production build, and documents the preview run (`VITE_REDDOOR_GATE_FIXTURES=1 REDDOOR_GATE_SERVER=preview`). The original comment stands and that file is not in this PR; #213 is what looks stale. Round 1 also caught my first count of the hardcoded documents, "two team UIDs and one listing UID": the two files name different listings. I corrected it to "four documents", and round 2 caught that too: `src/lib/legacy-redirects.ts` hardcodes 22 listing UIDs, 20 of them in neither of the other two files, and `tests/smoke/legacy-redirects.spec.ts` gates on each. The section now names the three places and gives no count, since a count is the part that kept being wrong.
+
+Docs and comments only: no code path, test or rendered byte changes. Lands on `staging`.
+
+## 2026-12-22 — Three overrides that matched nothing, and two `allowBuilds` lines with no package, are gone (F03-47)
+
+The Reddoor-wide review (slice F03, finding F03-47) ran `pnpm why` on each pin in `pnpm-workspace.yaml`. The three range-scoped overrides of 2026-11-05 (P1-101) no longer match anything: the lockfile holds undici 8.14.0 against a pin on `>=8.0.0 <8.12.2`, brace-expansion 5.1.0 against `>=4.0.0 <5.0.11`, and source-map-js 1.3.0 against `>=1.0.0 <1.2.2`. `allowBuilds` named `@scarf/scarf` and `protobufjs`, and the lockfile has no entry for either (control: `sharp` resolves to 0.35.6). Every pin is a line someone has to re-justify, so the five are deleted, with a note where the three were.
+
+What proves nothing moved: `pnpm install --lockfile-only` changed three lines of `pnpm-lock.yaml`, the three entries in its own `overrides:` list, and no resolved version. `pnpm install --frozen-lockfile` passes on the new lockfile, and with the new workspace file it fails on the old one with `ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`, which is why the lockfile is in this PR at all. `pnpm audit` reads the same before and after: 9 vulnerabilities, 1 low, 7 moderate, 1 high.
+
+That audit line is itself news. The review measured 4 this morning (1 low, 3 moderate, the three moderates css-what). The 9 are css-what (3 moderate) and domutils (1 high, 4 moderate), both through `@reddoorla/maintenance > node-html-parser > css-select`, and minimatch (the low), through eslint; none of them is reached by an override this PR touches, and none is fixed here. It is recorded in the review's fixes file for whoever takes F03-48.
+
+Kept: the `sharp` override (imagetools-core 6 still declares `^0.33.1`) and `axe-core: 4.14.0` (#402). `minimumReleaseAge: 0` is untouched; whether pnpm's own release-age hold should be on is a fleet choice.
+
+Lands on `staging`.
+
+## 2026-12-22 — The home and contact pages say who the firm is, in structured data (F03-43)
+
+The Reddoor-wide review (slice F03, finding F03-43) counted `application/ld+json` blocks on the live site: 0 on the home page, 0 on contact, 1 on a listing. The pieces to fix that were already written and had no caller outside their tests: `organizationJsonLd` in `seo.ts`, and `officePostalAddress` in `office.ts`, whose header had promised "the site's RealEstateAgent JSON-LD" as a reader since the footer was built.
+
+`office.ts` gains `officeJsonLd(url)`: a schema.org `RealEstateAgent` with the site name, the home page's URL on the origin canonicals carry (`siteOrigin`), the office phone and the office address. The home load and the contact load each return it as `jsonLd`, the field the layout's `<Seo>` already renders for listings and team members. Nothing is typed a second time: the phone is the office module's `tel:` href with the scheme cut off, which is the `+1` and ten digits form, carrying the country and area code Google's LocalBusiness guidance asks for, and the address is `officePostalAddress()`. The name, phone and address are the ones the footer of the same page prints; the only additions are the country (`US`, the helper's default) and the site's own home URL. Nothing private is published.
+
+Nothing a visitor sees changes: one `<script type="application/ld+json">` in the `<head>` of two pages.
+
+Tests: `office.test.ts` pins the whole object, the contact load test and a new home load test each hold the load's `jsonLd` to `officeJsonLd(url)`. Four mutants, each 1 of 110 red: the home line removed, the contact line removed, the type changed to `Organization`, the phone given in its display form. The wiring review found a fifth that stayed green: `url.origin` in place of `siteOrigin(url)`, which would ship kit's `http://sveltekit-prerender/` on the prerendered home page. `officeJsonLd` now takes `siteOrigin`'s `buildOrigin` so a test can hold the swap, and that mutant is red too. The two existing contact load tests called `load({})`; they now pass a `url`, because the load reads it.
+
+Not done: no `logo`, `sameAs`, opening hours or geo coordinates. The site has no social profiles on it and the hours are not printed anywhere, so there was nothing to read them from; a logo wants a raster the client has agreed to, which is a content question.
+
+Lands on `staging`.
+
+## 2026-12-22 — The two wordmarks and the share card stop revalidating; the map files deliberately still do (F03-60)
+
+The Reddoor-wide review (slice F03, finding F03-60) read the cache headers. `netlify.toml` gave the five icons a week and `/_app/immutable/*` a year; every other file in `static/` got Netlify's default, `public,max-age=0,must-revalidate`, which is a conditional request each time a page uses it. Measured on `staging` before this change: `/map-style.json` (98,142 bytes), `/map-home-full.webp` (83,232), `/map-home-compact.webp` (29,142), `/logo.svg` (11,700), `/logo-reverse.svg` (11,696) and `/og-card-aa09dd5f.png` (23,591) all answered that default; `/favicon.svg`, the control, answered `public,max-age=604800`.
+
+Three rules landed, each naming one path. The two wordmarks, which every page draws, get a day: their names carry no hash, so a day is how long a correction made in place can go unseen. The share card gets a year and `immutable`, which is honest for it alone, because `og-card.test.ts` already holds its name to a hash of its bytes. Only crawlers fetch the card, so that rule is correct and saves a visitor nothing.
+
+The finding asked for six, and the PR first had six. Review cut three. The map style and the two map stills are not free-standing files: the pins drawn over a still are positioned from `MAP_HOME.*.camera` in `src/lib/map-home.ts`, which ships in the hashed JS, and `MAP_HOME_GROUND` there must match the style's ground colour. `scripts/map-home.test.ts` ties still, style and constants together inside a commit; nothing ties what a browser has cached to the script it runs. With a day's cache, a deploy that re-rendered the stills or changed the camera would leave a returning visitor with pins off their places over the old picture, or a seam in the ground colour, for up to a day (for a visitor without script, the whole day). It has happened twice in the repo's history (both stills re-rendered on 09-23 and 09-28). So those three keep the default, and a comment in `netlify.toml` says why and what would make caching them safe: a hash in the name, as the card has.
+
+A path rule does not follow a rename, and the card is renamed whenever it is re-composed. A new test in `og-card.test.ts` requires `netlify.toml` to carry exactly one `/og-card-` rule, for `DEFAULT_OG_IMAGE`, with the year-and-immutable value. Mutants: the rule pointed at another name, its value changed to a day, and a second `/og-card-` rule each turn it red. Nothing holds the two wordmark rules: changing one to `immutable` leaves the suite green. `favicon.test.ts` has that guard for icon names only.
+
+One defect made and caught before the push. The rules first sat above the `/_app/immutable/*` block, and `favicon.test.ts` went red: "/icon-512.png is pinned immutable". Its parser takes everything up to the next line starting with `[` as a block's body, so my comment, which contains the word, counted as part of the icon rule before it. The rules now sit at the end of the file.
+
+Measured on the deploy preview in one browser context: on a repeat view the two wordmarks made no network request (memory cache), where staging made one each on every view. Whether staging's repeat request is a 304 could not be observed from the review container, whose proxy answers a matching `If-None-Match` with a full 200 on both hosts.
+
+Not done: the three map files (above); the two PDFs, since a disclosure notice replaced in place should be seen at once; `site.webmanifest`; and `static/dev/fixture-listing.jpg`, which only the `/dev` routes use.
+
+What a visitor sees: nothing different. A return view within a day skips two conditional requests on every page. Lands on `staging`.
+
+## 2026-12-24 — The share-card test escapes its whole path, and CodeQL's first look came at the promotion (`claude/og-card-test-escape`)
+
+The promotion to `main` (#436) went red on CodeQL: "Incomplete string escaping or encoding", rated high, at `src/lib/og-card.test.ts:44`, added in #434. The line turned `DEFAULT_OG_IMAGE` into a regular expression and escaped its dots only. It was never a vulnerability: the input is our own constant and the file is a unit test. What was wrong is smaller: a card name holding a backslash or a bracket would have made the test look for the wrong text. It now escapes every special character, the same way `src/theme-utilities.test.ts` does.
+
+The alert arrived at the promotion because CodeQL does not run on PRs into `staging`, so nothing before that point had scanned the line. It is not a required check on `main`, and the promotion could have merged red; the operator chose to fix the line first. Whether CodeQL should also scan PRs into `staging` was not decided here.
+
+What a visitor sees: nothing different. Lands on `staging`.

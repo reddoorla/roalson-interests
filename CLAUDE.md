@@ -272,8 +272,34 @@ commits were still landing on its branch orphaned them silently, with no CI and
 nothing on main; and a PR stacked on another PR's branch was auto-closed when
 that base was deleted, and **a closed PR whose base is gone cannot be reopened**.
 
-Branch each batch off `main`. And when work is in flight across a pause — a
-session limit, a compaction, a crash — the journal entry is what survives it.
+Branch each batch off `staging` (see "This site" below). And when work is in
+flight across a pause — a session limit, a compaction, a crash — the journal
+entry is what survives it.
+
+## This site
+
+- **PRs go into `staging`; branch off `staging`.** `main` is production.
+  `main-gate.yml` fails any PR into `main` whose head is not `staging` or a
+  labelled Renovate patch or minor. Promoting `staging` to `main` is the
+  operator's.
+- **Prices are never shown.** Wherever a listing has a price the site prints
+  "Contact Broker" (Erik, 2026-12-11). The figures stay in Prismic;
+  `withoutPrices` in `src/lib/property.ts` keeps them out of the page payload,
+  so load a listing through `property-load.ts` or `property-listing-load.ts`,
+  never around them. Pages built from slices embed listings a third way, through
+  `PAGE_FETCH_LINKS` in `src/lib/fetch-links.ts`, which names no price field:
+  never add one there.
+- **The gate names live Prismic documents.** Team and listing UIDs are
+  hardcoded in `package.json` `reddoor.a11yRoutes`, in
+  `tests/smoke/routes.ts`, and in `src/lib/legacy-redirects.ts`, whose every
+  target a `@smoke` spec requires to answer 200. If an editor renames,
+  archives or unpublishes one, CI goes red on every PR with nothing pointing
+  at the content change.
+- **This repository is public.** The client's marketing PDFs and photographs
+  go to Prismic, never into git (`.gitignore`, `/.feature-images/`).
+- **`tools/listing-packages/` is an offline tool**, not part of `pnpm build`:
+  it regenerates the property packages (the listing PDFs). Its `README.md`
+  says how.
 
 ## Orientation
 

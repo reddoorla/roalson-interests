@@ -35,6 +35,22 @@ describe("the default social-share card", () => {
     expect(hash, `rename the card to /og-card-${sha.slice(0, 8)}.png`).toBe(sha.slice(0, 8));
   });
 
+  // F03-60. netlify.toml names the card's path to cache it for a year, and a
+  // path rule does not follow a rename: a re-composed card under a new name
+  // would go back to revalidating on every fetch with nothing red.
+  it("is the path netlify.toml caches as immutable", () => {
+    const toml = readFileSync(resolve(process.cwd(), "netlify.toml"), "utf8");
+    const rule = new RegExp(
+      `for = "${DEFAULT_OG_IMAGE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"\\s*\\[headers\\.values\\]\\s*Cache-Control = "([^"]+)"`,
+    ).exec(toml)?.[1];
+    expect(rule, `netlify.toml has no [[headers]] for ${DEFAULT_OG_IMAGE}`).toBe(
+      "public, max-age=31536000, immutable",
+    );
+    expect(toml.match(/for = "\/og-card-/g), "one og-card rule, the current card's").toHaveLength(
+      1,
+    );
+  });
+
   // The one image this stack never resizes: `imgix()` returns a non-Prismic URL
   // unchanged, so the committed bytes are exactly what a crawler downloads.
   // Wrong by a pixel and the card is cropped or letterboxed in every feed.

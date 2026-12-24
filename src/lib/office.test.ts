@@ -3,10 +3,11 @@ import {
   OFFICE,
   officeAddressLines,
   officeDirectionsUrl,
+  officeJsonLd,
   officePostalAddress,
   telHref,
 } from "./office";
-import { organizationJsonLd } from "./seo";
+import { organizationJsonLd, PRERENDER_PLACEHOLDER_ORIGIN } from "./seo";
 
 describe("OFFICE", () => {
   // The comp prints "7825" — four digits — on every frame. The client's live
@@ -67,6 +68,32 @@ describe("officePostalAddress", () => {
       addressRegion: "TX",
       postalCode: "78258",
     });
+  });
+});
+
+describe("officeJsonLd", () => {
+  it("is a RealEstateAgent carrying the office module's own phone and address", () => {
+    expect(officeJsonLd(new URL("https://example.com/contact?utm_source=x"))).toEqual({
+      "@context": "https://schema.org",
+      "@type": "RealEstateAgent",
+      name: "Roalson Interests",
+      url: "https://example.com/",
+      telephone: OFFICE.phone.href.replace("tel:", ""),
+      address: { "@type": "PostalAddress", addressCountry: "US", ...officePostalAddress() },
+    });
+    // The number with its country and area code, as Google's LocalBusiness
+    // guidance asks of `telephone`.
+    expect(
+      (officeJsonLd(new URL("https://example.com/")) as { telephone: string }).telephone,
+    ).toMatch(/^\+1\d{10}$/);
+  });
+
+  it("carries the production origin on a prerendered page, never kit's placeholder", () => {
+    const jsonLd = officeJsonLd(
+      { origin: PRERENDER_PLACEHOLDER_ORIGIN },
+      "https://roalson.example",
+    );
+    expect((jsonLd as { url: string }).url).toBe("https://roalson.example/");
   });
 });
 
