@@ -13976,3 +13976,11 @@ Measured on the deploy preview in one browser context: on a repeat view the two 
 Not done: the three map files (above); the two PDFs, since a disclosure notice replaced in place should be seen at once; `site.webmanifest`; and `static/dev/fixture-listing.jpg`, which only the `/dev` routes use.
 
 What a visitor sees: nothing different. A return view within a day skips two conditional requests on every page. Lands on `staging`.
+
+## 2026-12-24 — The share-card test escapes its whole path, and CodeQL's first look came at the promotion (`claude/og-card-test-escape`)
+
+The promotion to `main` (#436) went red on CodeQL: "Incomplete string escaping or encoding", rated high, at `src/lib/og-card.test.ts:44`, added in #434. The line turned `DEFAULT_OG_IMAGE` into a regular expression and escaped its dots only. It was never a vulnerability: the input is our own constant and the file is a unit test. What was wrong is smaller: a card name holding a backslash or a bracket would have made the test look for the wrong text. It now escapes every special character, the same way `src/theme-utilities.test.ts` does.
+
+The alert arrived at the promotion because CodeQL does not run on PRs into `staging`, so nothing before that point had scanned the line. It is not a required check on `main`, and the promotion could have merged red; the operator chose to fix the line first. Whether CodeQL should also scan PRs into `staging` was not decided here.
+
+What a visitor sees: nothing different. Lands on `staging`.

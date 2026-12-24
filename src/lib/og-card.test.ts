@@ -41,7 +41,7 @@ describe("the default social-share card", () => {
   it("is the path netlify.toml caches as immutable", () => {
     const toml = readFileSync(resolve(process.cwd(), "netlify.toml"), "utf8");
     const rule = new RegExp(
-      `for = "${DEFAULT_OG_IMAGE.replace(/[.]/g, "\\.")}"\\s*\\[headers\\.values\\]\\s*Cache-Control = "([^"]+)"`,
+      `for = "${DEFAULT_OG_IMAGE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"\\s*\\[headers\\.values\\]\\s*Cache-Control = "([^"]+)"`,
     ).exec(toml)?.[1];
     expect(rule, `netlify.toml has no [[headers]] for ${DEFAULT_OG_IMAGE}`).toBe(
       "public, max-age=31536000, immutable",
