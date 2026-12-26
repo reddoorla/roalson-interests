@@ -36,6 +36,13 @@ describe("prerender-origin's scan over a built tree", () => {
     expect(offenders).toEqual(["about.html"]);
   });
 
+  it("reports the placeholder percent-encoded, as in a share link", () => {
+    const { offenders } = build({
+      "share.html": '<a href="https://example.com/?u=http%3A%2F%2Fsveltekit-prerender%2Fabout">',
+    });
+    expect(offenders).toEqual(["share.html"]);
+  });
+
   it("reports a file that names this host over plain http", () => {
     const { offenders } = build({
       "about.html": '<meta property="og:url" content="http://roalson-interests.netlify.app/about">',

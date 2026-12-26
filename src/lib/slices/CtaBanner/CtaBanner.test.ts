@@ -103,9 +103,18 @@ function hexOf(token: string): string | undefined {
   return THEME[token] ?? PALETTE[token];
 }
 
+/** A ground no single colour stands for: a gradient, or a picture. */
+const PICTURE = /(?:^|\s)(bg-(?:gradient|linear|radial|conic)\S*|bg-\[url\S*)/;
+
 /** The ground an element sits on: its nearest bg-* token, or the page ground
- *  from app.css when no band in the chain paints one. */
-const groundOf = (el: Element) => paintedToken(el, "bg") ?? "background";
+ *  from app.css when no band in the chain paints one. A gradient or a picture
+ *  answers with its own class, which no colour resolves, so it is unmeasured
+ *  rather than taken for the page showing through. */
+const groundOf = (el: Element | null): string => {
+  if (!el) return "background";
+  const picture = PICTURE.exec(el.getAttribute("class") ?? "")?.[1];
+  return picture ?? ownToken(el, "bg") ?? groundOf(el.parentElement);
+};
 
 const heading = [{ type: "heading2", text: "Ready to start your project?", spans: [] }];
 const link = { link_type: "Web", url: "https://example.com" };
