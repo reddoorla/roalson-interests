@@ -1,39 +1,4 @@
 <script lang="ts" module>
-  /** EIGHT SECONDS ON EACH LISTING — the OPERATOR'S number, not the comp's
-   *  (operator call, 2026-09-23: "double the length on time on each property,
-   *  it feels like we're rushing"). The comp's prototype runs a 4s
-   *  SMART_ANIMATE on the bar before its 0.5s DISSOLVE (6843:993 → 6843:995 →
-   *  6843:1089 …), and this band ran that 4000 from 2026-09-21 until the call.
-   *  A lap is now DWELL + DISSOLVE = 8500ms, where it was 4500.
-   *
-   *  EVERYTHING TIMED OFF THE DWELL FOLLOWS IT, with no second number to
-   *  keep in step: the bar fills over it (`progress` is elapsed / dwell), and
-   *  the Ken Burns drift's transition crosses KEN_BURNS over it, on a clock
-   *  turn and a visitor's turn alike (`zoom`, below). What does NOT follow it
-   *  is the hand-over — DISSOLVE and the text cascade —
-   *  which is how long a turn takes to look finished, and the operator asked
-   *  for longer on each listing, not for slower turns.
-   *
-   *  Exported so the unit tests time the band off this value, and read out of
-   *  this file by tests/interaction/featured-properties.spec.ts for the same
-   *  reason (a Playwright spec cannot import a .svelte module). */
-  export const DWELL = 8000;
-
-  /** How far the photo travels across its own dwell, as one CSS transition
-   *  (see `zoom` below): 1.00 → 1.06. Operator, 2026-09-29, after the drift
-   *  became one transition (#204): "the ken burns still feels stuttery" …
-   *  "being too slow may be the answer, let's speed it up. ideally we aren't
-   *  moving by fractions of pixels". It was 0.03 — half this speed — from the
-   *  day the dwell doubled until then.
-   *
-   *  STILL FRACTIONS OF A PIXEL, AND FOR A ZOOM THAT IS UNAVOIDABLE. On the
-   *  928 × 542 box (below `lg`) the photo gains 55.7px of width over DWELL, so each edge
-   *  moves 27.8px across the dwell, ~3.5px a second: ~0.058px a frame at
-   *  60Hz, ~0.029 at 120Hz. A whole pixel a frame would be ~60px a second at
-   *  each edge, ~480px over the dwell. Smooth sub-pixel motion is the GPU's
-   *  job instead — see TILT_DEG, and `will-change` in `zoom`. */
-  export const KEN_BURNS = 0.06;
-
   /** A rotation too small to see, in EVERY Ken Burns state (`zoom`), for
    *  FIREFOX. Measured by the operator on 2026-09-30, in Firefox, on a
    *  comparison page: scale 1 → 1.06 over 8s with `will-change` "ticks"
@@ -53,15 +18,6 @@
    *  to it. So the tilt must never be interpolated up from 0 either — see
    *  `primed`, below. */
   export const TILT_DEG = 0.02;
-
-  /** The comp's 0.5s DISSOLVE to the next variant (6843:993 → 6843:995 →
-   *  6843:1089 …), after the bar has filled over DWELL (declared above, in the
-   *  module script — the operator's 8000, not the comp's 4000).
-   *
-   *  It was the map's CAMERA_FLIGHT_MS, imported, while the band had a map
-   *  flying beside the photo (until 2026-10-11). With the map gone it is the
-   *  band's own number again, the 500 the fade classes below are written in. */
-  export const DISSOLVE = 500;
 </script>
 
 <script lang="ts">
@@ -132,6 +88,7 @@
   import { createCarousel } from "$lib/carousel.svelte";
   import { cmsHref } from "$lib/cms-href";
   import { featuredListings } from "$lib/featured-properties";
+  import { DISSOLVE, DWELL, KEN_BURNS } from "$lib/motion";
   import { linkResolver } from "$lib/prismicio";
   import { DEFAULT_IMAGE_WIDTHS, imgix, srcset } from "$lib/utils/image";
   import ArrowRight from "$components/ArrowRight.svelte";
@@ -156,38 +113,22 @@
    *  reader rather than being revealed on the timer, unseen. */
   const REVEAL = { translateY: "24px", duration: 600, delayMax: 0, failSafe: 2500 } as const;
 
-  /** The staggered text entrance, as FOUR LITERAL class strings, because
-   *  Tailwind's source scan reads text and cannot see `delay-[${n}ms]` built
-   *  at runtime — the class simply would not be generated.
+  /** The staggered text entrance is app.css's `stagger-in` / `stagger-out`:
+   *  line `--i` of `--n` fades and rises a step after the one before it, once
+   *  the outgoing words have cleared, and the last lands on DISSOLVE exactly
+   *  because its fade is what the dissolve has left over.
    *
-   *  THE CASCADE ENDS ON THE SETTLE, AND THAT IS WHAT FIXED THE NUMBERS. The
-   *  bar starts filling at 500ms (`settle: DISSOLVE`) and the whole point of
-   *  the settle is that it starts on a slide that has finished arriving. Four
-   *  lines 60ms apart occupy 180ms of sequencing, so with the text's old 250ms
-   *  exit the window left for each line's own fade was 500 − 250 − 180 = 70ms,
-   *  which reads as a flick rather than a rise. Taking 100ms off the EXIT
-   *  (250 → 150) buys each line 170ms instead. That is the trade this makes:
-   *  the exit is a fade of words that are leaving and nobody re-reads, the
-   *  entrance is the motion that was actually asked for. Nothing overruns the
-   *  settle — the last line lands at 330 + 170 = 500 exactly.
+   *  THAT IS THE NUMBER TO LAND ON, on both paths. On the clock the bar starts
+   *  filling when the settle ends (`settle: DISSOLVE`), and the settle exists
+   *  so that it starts on a slide that has finished arriving. A visitor's turn
+   *  ends on the same frame (operator call, 2026-09-23): the photo cross-fades
+   *  for DISSOLVE and its drift is delayed by exactly that long (`zoom`,
+   *  below). Shorter would finish the words over a photo still fading in;
+   *  longer would still be arriving after everything else had settled.
    *
-   *  A VISITOR'S TURN ENDS ON THE SAME 500 (operator call, 2026-09-23), and
-   *  it is the one number that path can justify. The primitive runs no settle
-   *  down after a manual turn — `elapsed` is parked at −settle with the clock
-   *  stopped — so the settle itself is not something a manual cascade can be
-   *  timed to. But the number was never really the settle's: it is DISSOLVE,
-   *  how long the hand-over takes to LOOK finished, and everything else a
-   *  manual turn does is on it. The photo cross-fades for DISSOLVE, and the
-   *  photo's drift is delayed by exactly that long (`zoom`, below) and starts
-   *  moving on it. So the last word lands on the frame
-   *  the photo is fully shown and the drift begins —
-   *  the same frame the clock's cascade lands on, where the bar starts to
-   *  fill. Anything shorter would finish the words over a photo still fading
-   *  in; anything longer would still be arriving after everything else had
-   *  settled.
-   *
-   *  The durations are literals for the same reason, in `lines` below. */
-  const TEXT_STEPS = ["delay-[150ms]", "delay-[210ms]", "delay-[270ms]", "delay-[330ms]"];
+   *  The exit is short because it is a fade of words that are leaving and
+   *  nobody re-reads: what it gives up, the entrance gets. */
+  const LINES = 4;
 
   const primary = $derived(slice.primary);
   // The editor's on/off for the whole section (Figma 1908699525). Only an
@@ -312,10 +253,10 @@
   const fade = $derived(
     carousel.eligible
       ? {
-          photoIn: "opacity-100 transition-opacity duration-500 ease-linear",
-          photoOut: "opacity-0 transition-opacity delay-500 duration-0",
+          photoIn: "opacity-100 transition-opacity duration-(--motion-dissolve) ease-linear",
+          photoOut: "opacity-0 transition-opacity delay-(--motion-dissolve) duration-0",
           slideIn: "visible transition-[visibility] duration-0",
-          slideOut: "invisible transition-[visibility] delay-500 duration-0",
+          slideOut: "invisible transition-[visibility] delay-(--motion-dissolve) duration-0",
         }
       : {
           photoIn: "opacity-100",
@@ -336,16 +277,8 @@
   // sink together over 150ms, which both clears the stage before the first
   // incoming line starts and parks every line at +8px ready to rise. That
   // parking is why the exit carries `translate-y-2` at all.
-  const lines = $derived(
-    carousel.eligible
-      ? TEXT_STEPS.map((step) => `translate-y-0 opacity-100 transition duration-[170ms] ${step}`)
-      : TEXT_STEPS.map(() => "translate-y-0 opacity-100"),
-  );
-  const lineOut = $derived(
-    carousel.eligible
-      ? "translate-y-2 opacity-0 transition duration-[150ms]"
-      : "translate-y-2 opacity-0",
-  );
+  const lineIn = $derived(`translate-y-0 opacity-100 ${carousel.eligible ? "stagger-in" : ""}`);
+  const lineOut = $derived(`translate-y-2 opacity-0 ${carousel.eligible ? "stagger-out" : ""}`);
 
   // KEN BURNS IS ONE CSS TRANSITION on the <img>'s transform (operator call,
   // 2026-09-29: "can it be one clean transform scale with a transition? this
@@ -735,23 +668,25 @@
                  same element would silently drop one of the two lists (the
                  defect animateIn's own release() exists for). -->
             <div
+              style="--n: {LINES}"
               class="col-start-1 row-start-5 mx-5 mt-5 mb-10 flex min-w-0 flex-col gap-5
                 lg:col-start-4 lg:row-span-3 lg:row-start-3 lg:ml-0"
             >
               <div class="flex flex-col gap-[15px]">
                 {#if slide.sizeLabel}
-                  <p data-featured-line="0" class="t-h4 {active ? lines[0] : lineOut}">
+                  <p data-featured-line="0" style="--i: 0" class="t-h4 {active ? lineIn : lineOut}">
                     {slide.sizeLabel}
                   </p>
                 {/if}
-                <h3 data-featured-line="1" class="t-h3 {active ? lines[1] : lineOut}">
+                <h3 data-featured-line="1" style="--i: 1" class="t-h3 {active ? lineIn : lineOut}">
                   {slide.title}
                 </h3>
               </div>
               {#if slide.highlights.length}
                 <ul
                   data-featured-line="2"
-                  class="t-body-2 list-disc ps-[21px] {active ? lines[2] : lineOut}"
+                  style="--i: 2"
+                  class="t-body-2 list-disc ps-[21px] {active ? lineIn : lineOut}"
                 >
                   {#each slide.highlights as highlight, j (j)}
                     <li>{highlight}</li>
@@ -765,7 +700,8 @@
                      off the card's 40px foot (the spec measures exactly that). -->
                 <div
                   data-featured-line="3"
-                  class="flex self-start lg:mt-auto {active ? lines[3] : lineOut}"
+                  style="--i: 3"
+                  class="flex self-start lg:mt-auto {active ? lineIn : lineOut}"
                 >
                   <BrandButton href={slide.href} arrow>
                     Learn more <span class="sr-only">about {slide.title}</span>

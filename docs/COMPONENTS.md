@@ -81,6 +81,7 @@ source. It is the fastest way to recognise what a thing does.
 | [`legacy-redirects.ts`](../src/lib/legacy-redirects.ts) | `TREC_IABS`, `TREC_CPN`, `LEGACY_PATHS`, `LEGACY_PATTERNS`, `legacyRedirect`, `orListing` | 11 | Where the old www.roalson.com's URLs go once this site takes the domain |
 | [`map-engine.ts`](../src/lib/map-engine.ts) | — | — | The heavy half of the property map (#13), isolated so it can be a CHUNK |
 | [`map-home.ts`](../src/lib/map-home.ts) | `MAP_HOME`, `MAP_HOME_GROUND`, `MAP_HOME_CREDIT`, `MAP_HOME_FADE_MS` | — | MAP_HOME — the frame every property map OPENS on, and the frame the committed raster placeholder is a picture of (#122) |
+| [`motion.ts`](../src/lib/motion.ts) | `DWELL`, `DISSOLVE`, `KEN_BURNS` | 1 | The motion numbers JavaScript reads: a clock's length, and arithmetic inside a computed `transform`. Everything CSS can hold is a `--motion-*` token in app.css instead (#145), and the band's staggered lines are its `stagger-in` / `stagger-out` utilities. Browser specs import this file too |
 | [`office.ts`](../src/lib/office.ts) | `telHref`, `OFFICE`, `officeAddressLines`, `officePostalAddress`, `officeJsonLd`, `officeDirectionsUrl` | 10 | The firm's one office — the ONE place its address and numbers are written. The footer reads it on every page, the contact page prints it, and the RealEstateAgent JSON-LD on the home and contact pages (`officeJsonLd`, below) is built from it. It is structured rather than a list of display lines because `organizationJsonLd` (seo.ts) wants a PostalAddress, and lines cannot be turned back into one |
 | [`page-load.ts`](../src/lib/page-load.ts) | `orNotFound`, `notFoundIfUnqueryable`, `loadPage` | 7 |  |
 | [`page-media-load.ts`](../src/lib/page-media-load.ts) | `loadPropertiesMedia`, `loadPropertiesMasthead` | 8 | The `page_media` singleton: media for pages that have no Prismic document |
@@ -112,7 +113,7 @@ source. It is the fastest way to recognise what a thing does.
 | [`countup.ts`](../src/lib/utils/countup.ts) | `formatCount` | 6 |  |
 | [`createUniqueId.ts`](../src/lib/utils/createUniqueId.ts) | `createUniqueId` | 2 |  |
 | [`image.ts`](../src/lib/utils/image.ts) | `DEFAULT_IMAGE_WIDTHS`, `isPrismicImageUrl`, `isResizableImageUrl`, `imgix`, `srcset` | 20 | Helpers for serving responsively-sized Prismic and Unsplash (imgix) images |
-| [`instantNavScroll.ts`](../src/lib/utils/instantNavScroll.ts) | `disableSmoothScroll`, `flushLayoutForKitScroll`, `restoreSmoothScroll`, `kitWillRestoreScroll`, `browserWillRestoreScroll`, `holdAnchoringForRestore`, `releaseAnchoring`, `letBrowserRestoreWhenKitCannot` | 17 |  |
+| [`instantNavScroll.ts`](../src/lib/utils/instantNavScroll.ts) | `disableSmoothScroll`, `flushLayoutForKitScroll`, `restoreSmoothScroll`, `kitWillRestoreScroll`, `holdAnchoringForRestore`, `releaseAnchoring`, `keepScrollWhereKitCannot` | 16 |  |
 | [`preNavIntercept.ts`](../src/lib/utils/preNavIntercept.ts) | `shouldIntercept` | 11 |  |
 | [`reveal.ts`](../src/lib/utils/reveal.ts) | `reveal`, `revealInvalid` | 8 | Move focus to an element and land it 20px under the pinned bar — an alert, a confirmation or an error summary that script has just rendered (`reveal`), or the control native validation has just refused (`revealInvalid`) — because `focus()` alone loses a race with a smooth scroll in flight and leaves the element focused and hidden |
 | [`richTextHeadings.ts`](../src/lib/utils/richTextHeadings.ts) | `RT_HEADING_CTX`, `defaultLevel`, `buildHeadingLevelMap` | 9 | Editors author arbitrary heading levels inside Prismic rich-text bodies (heading1–6 are all enabled in the slice models). Rendered verbatim, those break the page's heading-order — e.g. a page <h1> title followed by an editor <h3>, or an editor who skips from <h3> to <h5>. axe/Lighthouse flag both |
@@ -120,4 +121,4 @@ source. It is the fastest way to recognise what a thing does.
 | [`vimeo.ts`](../src/lib/utils/vimeo.ts) | `checkVimeoVideo`, `parseVimeoId` | 11 | True when the Vimeo video exists and is embeddable (oEmbed responds 200) |
 | [`vimeoBackground.svelte.ts`](../src/lib/utils/vimeoBackground.svelte.ts) | `VIMEO_PLAYER_ORIGIN`, `backgroundEmbedSrc`, `VimeoBackground` | 5 | The gate, the heartbeat and the pause flag behind every chrome-less Vimeo background embed in this repo — lifted OUT of VimeoBanner.svelte so the homepage hero could have all three without taking VimeoBanner's markup with them |
 
-102 modules, 1063 tests behind them.
+103 modules, 1063 tests behind them.

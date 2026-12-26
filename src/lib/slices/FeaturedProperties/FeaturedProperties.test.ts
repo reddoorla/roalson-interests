@@ -10,7 +10,8 @@ import {
 } from "$lib/home-fixture";
 import { FEATURED_MAX } from "$lib/featured-properties";
 import { components } from "$lib/slices";
-import FeaturedProperties, { DISSOLVE, DWELL, TILT_DEG } from "./index.svelte";
+import FeaturedProperties, { TILT_DEG } from "./index.svelte";
+import { DISSOLVE, DWELL } from "$lib/motion";
 
 // jsdom resolves no stylesheet and has no `inert`, no layout and no animation
 // frames worth trusting: where the chrome SITS, that the slide turns, and that
