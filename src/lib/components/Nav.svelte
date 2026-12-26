@@ -63,10 +63,8 @@
   //
   //    The server renders it hidden — visible-then-hidden would flash a
   //    wordmark at every visitor before hydration — and app.html's <noscript>
-  //    style shows it to a browser that will never run the gate. The residual
-  //    is (3)'s case: script on, bundle never arrives, and the homepage's bar
-  //    has no VISIBLE home link. That is the page where it matters least, and
-  //    the trigger's fallback lands on the footer, whose wordmark is one.
+  //    style shows it to a browser that will never run the gate. With script
+  //    on and a bundle that never arrives, app.css shows it after 8s (#43).
   //
   //    A claim with no gate element in the DOM (a `home` document with no hero
   //    slice) is no gate: the bar behaves as in (1) and shows its wordmark.

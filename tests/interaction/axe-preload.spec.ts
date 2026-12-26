@@ -12,8 +12,6 @@ import { hydrated } from "./hydrated";
 //   pnpm exec playwright test tests/interaction/axe-preload.spec.ts
 const FIXTURE = "/dev/a11y-fixtures";
 
-test.skip(process.env.REDDOOR_GATE_SERVER === "preview", "/dev/* 404s on a production build");
-
 async function connectSrcAfter(page: Page, run: () => Promise<unknown>) {
   const reports: string[] = [];
   page.on("console", (m) => {

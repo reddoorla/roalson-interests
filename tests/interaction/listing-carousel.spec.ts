@@ -29,11 +29,9 @@ import { axe } from "./axe";
 //   pnpm exec playwright test tests/interaction/listing-carousel.spec.ts --workers=1
 //   REDDOOR_GATE_SERVER=preview pnpm exec playwright test tests/interaction/listing-carousel.spec.ts
 //
-// On a production build `/dev/*` 404s (#120), so the same cases run against
-// the live /properties, whose content comes from Prismic; every count is read
-// off the page rather than assumed.
-const PREVIEW = process.env.REDDOOR_GATE_SERVER === "preview";
-const ROUTE = PREVIEW ? "/properties" : "/dev/properties";
+// The gate's preview server builds the /dev fixtures in, so both servers read
+// the same page: the live one need not have a Past Projects section.
+const ROUTE = "/dev/properties";
 const PHONE = { width: 390, height: 844 };
 const WIDE = { width: 1440, height: 900 };
 

@@ -591,9 +591,9 @@
          both places, so hydration re-writes identical values and the reveal
          plays whether the card is on screen at load or scrolled to later.
          With scripting off, app.html's <noscript> rule shows it; `failSafe`
-         covers an observer that never reports (see REVEAL). What nothing
-         covers is scripting ON with a bundle that never arrives: the card
-         stays hidden, as the homepage wordmark does in the same state (#43).
+         covers an observer that never reports (see REVEAL). Scripting
+         ON with a bundle that never arrives is app.css's fail-safe, 8s in
+         (#43).
 
          `use:animateIn` and not a local IntersectionObserver: one-shot on
          first intersection at threshold 0 is already what the action does, and

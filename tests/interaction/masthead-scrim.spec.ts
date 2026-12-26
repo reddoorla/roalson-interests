@@ -49,10 +49,6 @@ import { GARNET, OFF_WHITE } from "./palette";
 //   pnpm exec playwright test tests/interaction/masthead-scrim.spec.ts --workers=1
 //   REDDOOR_GATE_SERVER=preview pnpm exec playwright test tests/interaction/masthead-scrim.spec.ts --workers=1
 //
-// Under `preview` the fixture cases SKIP, keyed on that setting and never on
-// seeing a 404: /dev/* 404s on a production build (#120), and a fixture route
-// that broke on dev has to fail, not vanish.
-//
 // /properties HAS TO CARRY A PHOTO for its cases to mean anything: with the
 // `page_media.properties_masthead` field empty, PageMasthead draws no scrim.
 // That is asserted, not skipped — a green over a band with no layer would be a
@@ -60,8 +56,6 @@ import { GARNET, OFF_WHITE } from "./palette";
 
 const FIXTURE = "/dev/properties";
 const LIVE = "/properties";
-const PREVIEW = process.env.REDDOOR_GATE_SERVER === "preview";
-const NO_FIXTURE = "/dev/* 404s on a production build (#120)";
 
 const BAR = 'nav[aria-label="Primary"]';
 const BAND = "main header";
@@ -384,8 +378,6 @@ function assertCeilings(m: Awaited<ReturnType<typeof measure>>, where: string) {
 
 for (const route of [FIXTURE, LIVE]) {
   test.describe(`${route}: the solid bar from the top, and the masthead below it`, () => {
-    test.skip(route === FIXTURE && PREVIEW, NO_FIXTURE);
-
     for (const viewport of VIEWPORTS) {
       test(`${viewport.width}: solid, pinned and garnet-marked at scroll 0, with the masthead at or below its bottom edge`, async ({
         browser,
@@ -433,8 +425,6 @@ for (const route of [FIXTURE, LIVE]) {
 
 for (const route of [FIXTURE, LIVE]) {
   test.describe(`${route}: the masthead's scrim over a pure-white ground`, () => {
-    test.skip(route === FIXTURE && PREVIEW, NO_FIXTURE);
-
     for (const viewport of VIEWPORTS) {
       test(`${viewport.width}: the h1 clears its floor, the scrim stays under its ceilings, and the band's top is undarkened`, async ({
         browser,
@@ -468,8 +458,6 @@ for (const route of [FIXTURE, LIVE]) {
 for (const route of [FIXTURE, LIVE]) {
   const photo = route === FIXTURE ? "the fixture's near-white photo" : "the CMS photo";
   test.describe(`${route}: the masthead over ${photo}, as drawn`, () => {
-    test.skip(route === FIXTURE && PREVIEW, NO_FIXTURE);
-
     for (const viewport of VIEWPORTS) {
       test(`${viewport.width}: the photo is UNDER the scrim and the h1 clears its floor`, async ({
         browser,
