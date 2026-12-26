@@ -1,5 +1,6 @@
 [build]
-    command = "pnpm run build"
+    # The wait is for a build a Prismic publish started, and nothing else (#228).
+    command = "node scripts/await-prismic-ref.mjs && pnpm run build"
     publish = "build/"
 
 [build.environment]
