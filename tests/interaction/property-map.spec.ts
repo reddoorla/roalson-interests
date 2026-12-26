@@ -1,7 +1,7 @@
 import { join } from "node:path";
 
 import { expect, test, type Browser, type Page, type Route } from "@playwright/test";
-import sharp from "sharp";
+import sharp, { type Sharp } from "sharp";
 
 import { cameraAtRest, cameraProbeInstalled, watchCamera } from "./camera-probe";
 import { hydrated } from "./hydrated";
@@ -2059,7 +2059,7 @@ test("the picture is drawn on whole pixels, not blurred between two", async ({ b
           height: cut.height,
         },
       });
-      const grey = (image: sharp.Sharp) => image.greyscale().raw().toBuffer();
+      const grey = (image: Sharp) => image.greyscale().raw().toBuffer();
       const [page_, file_] = [await grey(sharp(painted)), await grey(sharp(file).extract(cut))];
       expect(page_.length, "premise: the same cut of both").toBe(file_.length);
       let off = 0;

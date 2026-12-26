@@ -14014,3 +14014,15 @@ A correction to the plan's mutation (a), "drop the boot-time call that turns the
 Not run: the Playwright specs, the browser checks and the build, which the plan leaves out. The a11y fixture's garnet mount and the featured spec's list check are the two places a browser run would show a change.
 
 What a visitor sees: nothing different on /properties. The homepage band draws no map, so nothing there changes either.
+
+## 2026-12-26 — The map's leftovers: a sharp still, a credit clock that stops, and focus that survives a re-cluster (`claude/issue-cleanup-map-api`)
+
+**The still really was half a pixel off (#141).** The issue had it as arithmetic and said so. Measured on a production build with scripting off, mean |Laplacian| of what the page paints: 14.6 at 390 as centred, 22.7 with the same picture on whole pixels; 9.2 and 14.6 at 900; 6.5 and 8.6 at 1280. One CSS line, `round(down, 50%, 1px)`, with plain centring under it for a browser without `round()`. The guard compares the painted pixels with the file: 3.9 grey levels off at 390 without the line, under 1 with it.
+
+**The two bitmap surfaces are flat fills now, not a sprite of our own (#110).** The issue priced hosting a recoloured sprite sheet. Filling the wetland and pedestrian areas from the palette costs nothing to keep and leaves the highway shields upstream's. Wetland takes `park`, one shade from the hatch's own average. Regenerating the style also picked up an upstream filter that keeps park fills to polygons, and both stills were rendered again because their digest is the style's (under 0.4% of pixels differ).
+
+**The credit's five seconds are five seconds on screen (#215)**, focus on a pin that a re-cluster removes goes to its neighbour (#224), and a live pin no longer covers the picture's credit during the fade (#222). `property-map.spec.ts` measures the first and last in a browser, and the laziness the deleted homepage case used to hold (#284): no engine before a map is half on screen, and none for a hidden tab's map. Its marker is a class name inside the engine, because a production build hashes the chunk's name.
+
+**axe cannot see a cluster's count over the canvas.** A browser case for #205's two-digit cluster stayed green with the fix removed: axe answers "contains an image node" either way. It was deleted, and `map-marker-contrast.test.ts` keeps the arithmetic. Two of #205's items are gone with the homepage band's map: no server markup dims a pin any more, and `markersOf` no longer exists.
+
+What a visitor sees: a crisper map while it loads. Lands on `staging`.
