@@ -19,6 +19,20 @@ describe("personMeta", () => {
     expect(personMeta(p, url).meta_description).toBe("Hand-written.");
   });
 
+  // A share card is 1200x630 and a headshot is square: cropped to its centre,
+  // the card cut through the partner's eyes (#230).
+  it("asks for the face in a card cut from the headshot, not in one an editor made", () => {
+    const image = (url: string) => ({ url, alt: null }) as never;
+    const headshot = image("https://images.prismic.io/r/headshot.jpg");
+    const card = image("https://images.prismic.io/r/card.jpg");
+    const own = personMeta(personFixture({ photo: headshot }), url);
+    expect(own.meta_image).toBe("https://images.prismic.io/r/headshot.jpg");
+    expect(own.meta_image_crop).toBe("faces,top");
+    const made = personMeta(personFixture({ photo: headshot, meta_image: card }), url);
+    expect(made.meta_image).toBe("https://images.prismic.io/r/card.jpg");
+    expect(made.meta_image_crop).toBeUndefined();
+  });
+
   it("emits a schema.org Person with only the fields that are filled", () => {
     const full = personMeta(personFixture(), url).jsonLd;
     expect(full).toMatchObject({
