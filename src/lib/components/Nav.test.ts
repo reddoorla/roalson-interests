@@ -304,20 +304,20 @@ describe("Nav — the homepage's gated wordmark", () => {
   // A Prismic preview refresh swaps the page's content in place: no navigation,
   // no scroll, no resize of the window (#44).
   it("re-reads the gate when the page's own content changes under it", async () => {
+    const main = document.createElement("main");
+    document.body.append(main);
     let resized = () => {};
     const disconnect = vi.fn();
     vi.stubGlobal(
       "ResizeObserver",
       class {
-        constructor(callback: () => void) {
-          resized = callback;
+        constructor(private callback: () => void) {}
+        observe(el: Element) {
+          if (el === main) resized = () => this.callback();
         }
-        observe() {}
         disconnect = disconnect;
       },
     );
-    const main = document.createElement("main");
-    document.body.append(main);
     try {
       layOut();
       const { getByRole, unmount } = render(Nav, gatedProps);
