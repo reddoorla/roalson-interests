@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { LEGACY_PATHS, TREC_CPN, TREC_IABS, legacyRedirect } from "./legacy-redirects";
+import { LEGACY_PATHS, TREC_CPN, TREC_IABS, legacyRedirect, orListing } from "./legacy-redirects";
 
 const root = join(import.meta.dirname, "../..");
 const read = (file: string) => JSON.parse(readFileSync(join(root, file), "utf8"));
@@ -98,5 +98,38 @@ describe("legacyRedirect", () => {
 
   it("answers null, not a throw, for a path that does not decode", () => {
     expect(legacyRedirect("/%E0%A4%A.htm")).toBeNull();
+  });
+});
+
+// An editor archives a listing and its page is gone, while the old package URL
+// stays in people's email (#236).
+describe("orListing", () => {
+  const live = [
+    { path: "" },
+    { path: "properties" },
+    { path: "properties/urban-loop-road" },
+    { path: "properties/urban-loop-road/__data.json" },
+  ];
+
+  it("keeps a listing this build has a page for", () => {
+    expect(orListing("/properties/urban-loop-road", live)).toBe("/properties/urban-loop-road");
+  });
+
+  it("sends a listing with no page to the listings", () => {
+    expect(orListing("/properties/5001-walzem-road", live)).toBe("/properties");
+  });
+
+  it("leaves every other target alone, prerendered or not", () => {
+    for (const to of ["/", "/properties", "/contact", TREC_IABS]) {
+      expect(orListing(to, live)).toBe(to);
+    }
+  });
+
+  it("changes nothing where no list of pages exists: the dev server, or mid-build", () => {
+    const to = "/properties/5001-walzem-road";
+    expect(orListing(to, [])).toBe(to);
+    expect(orListing(to, "__SVELTEKIT_MANIFEST_PRERENDERED__" as never)).toBe(to);
+    // An unconfigured CMS prerenders no listing at all; that is not 22 archived ones.
+    expect(orListing(to, [{ path: "properties" }])).toBe(to);
   });
 });
