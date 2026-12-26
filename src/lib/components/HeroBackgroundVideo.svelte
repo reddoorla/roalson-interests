@@ -144,13 +144,16 @@
            `bg-dark/70` is added to the carousel's cream ring deliberately —
            over a moving photographic frame the ring's own contrast (WCAG
            1.4.11) would otherwise be whatever the video happened to be showing.
-           The disc makes it measurable. -->
+           The disc makes it measurable. The focus ring is drawn inside the disc
+           for the same reason (#237), as the bar's own disc does, and turns
+           garnet with the glyph when the pointer fills the disc cream. -->
       <button
         type="button"
         data-hero-video-toggle
         aria-label={video.paused ? `Play the ${label}` : `Pause the ${label}`}
         onclick={() => video.toggle()}
-        class="{ARROW_SHAPE} {ARROW_TONES.cream} bg-dark/70"
+        class="{ARROW_SHAPE} {ARROW_TONES.cream} bg-dark/70
+          focus-visible:outline-offset-[-5px] hover:focus-visible:outline-primary"
       >
         <PlayPauseGlyph paused={video.paused} />
       </button>

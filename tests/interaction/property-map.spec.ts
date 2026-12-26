@@ -728,7 +728,7 @@ test.describe("the control column", () => {
 
   // + and − go when a map crosses `lg` downwards; a keyboard on one lands on
   // expand rather than on <body>, and one on expand stays there. UNDER REDUCED
-  // MOTION, set here and not left to the harness: app.css's reset gave the
+  // MOTION, set here and not left to the harness: app.css's reset once gave the
   // band's root a 0.01ms height transition from `lg:h-full` to `h-50`, a
   // frame 0 tall below lg, and the column went with it (with motion allowed
   // there is no transition and no such frame).
@@ -1068,10 +1068,8 @@ test.describe("the credit", () => {
           await summary.focus();
           await page.keyboard.press("Enter");
           await expect(map.locator(OSM), "Enter opens it").toBeVisible();
-          // POLLED, because the site's reduced-motion reset gives every element
-          // a 0.01ms `transition: all` — the ring's width transitions from
-          // maplibre's `outline: none` (medium, 3px) to 2px, and a read in the
-          // same frame as the key press sees the 3px it started from.
+          // POLLED: the ring replaces maplibre's `outline: none` (medium, 3px)
+          // on the key press, and the read may come before the style does.
           await expect
             .poll(
               () =>

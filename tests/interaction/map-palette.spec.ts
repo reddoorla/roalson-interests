@@ -22,9 +22,9 @@ import { OFF_WHITE_HEX } from "./palette";
 // THIS USED TO RUN AGAINST /properties, AND THE REASON GIVEN FOR IT WAS FALSE.
 // The header said it targeted the published route "on purpose" so that it could
 // run against a production build under `REDDOOR_GATE_SERVER=preview`. Nothing
-// ever ran it that way: `readGateServer` returns "dev" unless
+// ran it that way then: `readGateServer` returns "dev" unless
 // `package.json#reddoor.gateServer` is "preview", and this repo's `reddoor`
-// block has only `a11yRoutes`. So `pnpm verify` and CI have always run this
+// block has only `a11yRoutes`. So `pnpm verify` and CI had always run this
 // spec against `vite dev` — the claim bought nothing and cost the gate its
 // determinism. (Review of #113; the preview gap is #120.)
 //
@@ -56,15 +56,11 @@ import { OFF_WHITE_HEX } from "./palette";
 // That case now drives both maps to z6 through the camera probe. See its own
 // comment.
 //
-// WHAT THIS GIVES UP, SAID OUT LOUD. /dev/* 404s on a production build, so this
-// spec can never be the thing that proves `/map-style.json` resolves in the
-// shipped bundle — if `static/` stopped being copied into the publish directory,
-// or a `kit.paths.base` were introduced, the map would boot with no style and
-// this gate would stay green. It could not have caught that before either
-// (it ran against dev, which serves `static/` directly), so nothing was lost
-// here; the difference is that the file no longer claims otherwise. #120.
-// Those two failures are now caught after every build instead, by
-// scripts/publish-check.mjs; what no gate does yet is DRAW the shipped bundle.
+// THE SHIPPED BUNDLE IS DRAWN BY THE NIGHTLY'S `preview` JOB (#120): a
+// production build with the fixtures in it (VITE_REDDOOR_GATE_FIXTURES=1). On
+// the dev server this file proves nothing about `/map-style.json` reaching the
+// publish directory, since dev serves `static/` itself; scripts/publish-check.mjs
+// checks that after every build.
 //
 // WHAT reducedMotion MAKES VACUOUS HERE: nothing. The shared config forces
 // `contextOptions.reducedMotion: "reduce"` on every test and the axe runner

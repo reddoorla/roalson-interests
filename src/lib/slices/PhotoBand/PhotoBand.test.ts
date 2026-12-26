@@ -35,16 +35,10 @@ describe("PhotoBand slice", () => {
     expect(document.head.querySelector('link[rel="preload"][as="image"]')).toBeNull();
   });
 
-  it("renders the spacer as the band's next SIBLING — inside the band it would give it no travel", () => {
+  // Slice Machine finds a slice by its index among the zone's children (#332).
+  it("renders one root element", () => {
     const { container } = render(PhotoBand, { props: { slice: photoBandFixture() } });
-    const root = band(container);
-    const spacer = root.nextElementSibling as HTMLElement | null;
-    expect(spacer, "nothing follows the band").not.toBeNull();
-    expect(spacer!.classList.contains("pinned-band-spacer")).toBe(true);
-    expect(spacer!.getAttribute("aria-hidden")).toBe("true");
-    expect(spacer!.childNodes.length).toBe(0);
-    expect(root.contains(spacer)).toBe(false);
-    expect(root.hasAttribute("data-pinned-band")).toBe(true);
+    expect([...container.children]).toEqual([band(container)]);
   });
 
   it("renders the photo below the fold's way: lazy, never the LCP, imgix-sized", () => {
@@ -65,8 +59,6 @@ describe("PhotoBand slice", () => {
     expect(img.getAttribute("width")).toBe("3600");
     expect(img.getAttribute("height")).toBe("2400");
     expect(document.head.querySelector('link[rel="preload"][as="image"]')).toBeNull();
-    // The spacer is still the band's sibling, not the image's.
-    expect(band(container).nextElementSibling?.classList.contains("pinned-band-spacer")).toBe(true);
   });
 
   it("treats an image with no alt as decoration", () => {

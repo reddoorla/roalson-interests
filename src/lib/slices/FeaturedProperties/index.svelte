@@ -370,7 +370,7 @@
   //    value — two seconds after a clock turn, 1.02994 to 1.03 (KEN_BURNS was
   //    0.03 then): a still photo.
   //  - NOT `eligible` (reduced motion, one listing) OR NOT HYDRATED: no style
-  //    at all. Under reduced motion app.css cuts every transition to 0.01ms,
+  //    at all. Under reduced motion app.css cuts every transition to 0s,
   //    which would SNAP a declared end scale and hold it; and an end scale in
   //    the server's markup would be the photo's first style, with nothing for
   //    a transition to start from. Nor before `primed` (below).
@@ -591,9 +591,9 @@
          both places, so hydration re-writes identical values and the reveal
          plays whether the card is on screen at load or scrolled to later.
          With scripting off, app.html's <noscript> rule shows it; `failSafe`
-         covers an observer that never reports (see REVEAL). What nothing
-         covers is scripting ON with a bundle that never arrives: the card
-         stays hidden, as the homepage wordmark does in the same state (#43).
+         covers an observer that never reports (see REVEAL). Scripting
+         ON with a bundle that never arrives is app.css's fail-safe, 8s in
+         (#43).
 
          `use:animateIn` and not a local IntersectionObserver: one-shot on
          first intersection at threshold 0 is already what the action does, and

@@ -68,8 +68,6 @@ async function noScript(browser: Browser, url: string) {
 }
 
 test.describe("with no script", { tag: "@smoke" }, () => {
-  test.skip(PREVIEW, "/dev/* 404s on a production build (#120)");
-
   test("no fragment: only the All tab's name says it is selected", async ({ browser }) => {
     const { context, page } = await noScript(browser, FIXTURE);
     expect(await tabNames(page)).toEqual(selectedIn("all"));
@@ -103,8 +101,6 @@ test.describe("with no script", { tag: "@smoke" }, () => {
 });
 
 test.describe("hydrated", { tag: "@smoke" }, () => {
-  test.skip(PREVIEW, "/dev/* 404s on a production build (#120)");
-
   test("aria-current carries the state and the name no longer does", async ({ page }) => {
     await page.goto(`${FIXTURE}#land`);
     await hydrated(page);
