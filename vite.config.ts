@@ -14,7 +14,6 @@ export default defineConfig({
   // (which it refuses to start beside). The object lives in sveltekit.config.js
   // so eslint, the privacy-services plugin and the tests read the same one.
   plugins: [
-    // Before kit, whose preview server answers a prerendered page itself.
     previewHeaders(),
     sveltekit(kitConfig),
     imagetools(),

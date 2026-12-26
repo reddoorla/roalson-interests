@@ -8,13 +8,22 @@ import { SECURITY_HEADERS, UNFRAMED_HEADERS } from "../src/lib/security/headers.
  * so only the pages hooks.server.ts answers had them, and a visit that crossed
  * from one kind to the other met two Cross-Origin-Opener-Policy values.
  * Chromium then drops the history entry's state and scroll position on a
- * reload, so a restored page landed at the top on the preview server alone.
+ * reload, and the restored page lands at the top.
  *
  * The slice simulator is left to the hook: it is framed by the CMS and must
  * not carry the headers that forbid it ($lib/security/cms-framing).
  */
+function isSimulator(url = "") {
+  try {
+    // As kit routes it: `/slice%2Dsimulator` is the same page.
+    return decodeURI(url.replace(/%2d/gi, "-")).startsWith("/slice-simulator");
+  } catch {
+    return false;
+  }
+}
+
 export const setPreviewHeaders: Connect.NextHandleFunction = (request, response, next) => {
-  if (!request.url?.startsWith("/slice-simulator")) {
+  if (!isSimulator(request.url)) {
     for (const [name, value] of Object.entries({ ...SECURITY_HEADERS, ...UNFRAMED_HEADERS })) {
       response.setHeader(name, value);
     }

@@ -20,7 +20,12 @@ describe("the preview server's headers", () => {
     expect(sent("/properties")).toEqual({ ...SECURITY_HEADERS, ...UNFRAMED_HEADERS });
   });
 
-  it("are left to the hook on the slice simulator, which the CMS frames", () => {
-    expect(sent("/slice-simulator")).toEqual({});
+  it.each(["/slice-simulator", "/slice%2Dsimulator", "/slice%2dsimulator?state=1"])(
+    "are left to the hook on %s, which the CMS frames",
+    (url) => expect(sent(url)).toEqual({}),
+  );
+
+  it("survive a path no one can decode", () => {
+    expect(sent("/%zz")).toEqual({ ...SECURITY_HEADERS, ...UNFRAMED_HEADERS });
   });
 });
