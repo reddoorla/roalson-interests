@@ -291,11 +291,12 @@ describe("animateIn — triggered mode", () => {
     document.body.appendChild(el);
 
     const ret = animateIn(el);
-    const before = transitionOf(el);
-    expect(before.duration).toBe("2.4s, 2.4s");
+    FakeIntersectionObserver.instances[0].trigger(true);
+    const before = el.style.transition;
     ret.update({ duration: 500 });
 
-    expect(transitionOf(el)).toEqual(before);
+    expect(el.style.transition).toBe(before);
+    expect(el.style.opacity, "an update re-hid an element the scroll had revealed").toBe("1");
   });
 });
 
