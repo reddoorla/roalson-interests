@@ -290,11 +290,11 @@ entry is what survives it.
   `PAGE_FETCH_LINKS` in `src/lib/fetch-links.ts`, which names no price field:
   never add one there.
 - **The gate names live Prismic documents.** Team and listing UIDs are
-  hardcoded in `package.json` `reddoor.a11yRoutes`, in
-  `tests/smoke/routes.ts`, and in `src/lib/legacy-redirects.ts`, whose every
-  target a `@smoke` spec requires to answer 200. If an editor renames,
-  archives or unpublishes one, CI goes red on every PR with nothing pointing
-  at the content change.
+  hardcoded in `package.json` `reddoor.a11yRoutes` and in
+  `tests/smoke/routes.ts`. If an editor renames, archives or unpublishes one,
+  CI goes red on every PR with nothing pointing at the content change.
+  `src/lib/legacy-redirects.ts` names listings too, but copes: an old package
+  URL whose listing has no page goes to `/properties` (`orListing`).
 - **This repository is public.** The client's marketing PDFs and photographs
   go to Prismic, never into git (`.gitignore`, `/.feature-images/`).
 - **`tools/listing-packages/` is an offline tool**, not part of `pnpm build`:

@@ -358,6 +358,16 @@ describe("PageMasthead", () => {
       return m[1] ? Number(m[1]) / 100 : Number(m[2]) / (m[3] ? 100 : 1);
     }
 
+    // What would make the title wider, or its column narrower, than the
+    // estimate below reads. Any of them has to be measured, not assumed.
+    const [band, ...within] = [...RENDERED.chain].reverse();
+    const UNREAD = /^(?:[a-z0-9-]+:)*(uppercase|tracking-\S+|max-w-(?!\[)(?!full$|none$)\S+)$/;
+    const NARROWS = /^(?:[a-z0-9-]+:)*(p[xlrse]?-(?!0$)\S+)$/;
+    for (const cls of [...band, ...within.flat()])
+      if (UNREAD.test(cls)) throw new Error(`${cls}: the title's width does not account for it`);
+    for (const cls of within.flat())
+      if (NARROWS.test(cls)) throw new Error(`${cls}: the title's column does not account for it`);
+
     const padsX = cascade((s) => setAt(RENDERED.band, s, /^px-(.+)$/));
     // Opacity multiplies through the h1 and its ancestors; the scrim's comes
     // from its CSS rule and from an opacity-* class on its element.

@@ -70,6 +70,20 @@ describe("PrismicPreview: the guard keeps in-preview navigation in the preview",
     expect(goto).not.toHaveBeenCalled();
   });
 
+  it("leaves an ordinary visitor's navigation alone", () => {
+    render(PrismicPreview, { props: { repositoryName: "repo" } });
+    const cancel = vi.fn();
+
+    guard()({
+      from: { params: {} },
+      to: { params: {}, url: new URL("https://example.com/contact") },
+      cancel,
+    });
+
+    expect(cancel).not.toHaveBeenCalled();
+    expect(goto).not.toHaveBeenCalled();
+  });
+
   it("lets a preview end through: the navigation that ends it is not cancelled", () => {
     render(PrismicPreview, { props: { repositoryName: "repo" } });
     window.dispatchEvent(new CustomEvent("prismicPreviewEnd", { cancelable: true }));
