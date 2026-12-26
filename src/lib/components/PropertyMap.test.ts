@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, cleanup } from "@testing-library/svelte";
+import { render, cleanup, fireEvent } from "@testing-library/svelte";
 import { flushSync, tick } from "svelte";
 
 import PropertyMap from "./PropertyMap.svelte";
@@ -286,6 +286,39 @@ function stubIntersecting({ mapHeight = 595, visible = 595, root = 900 } = {}) {
   );
 }
 
+/** An IntersectionObserver the test scrolls: each call reports the map with
+ *  `visible` of its 200px on screen. It starts wholly on screen. */
+function stubScrolling() {
+  const fire: ((visible: number) => void)[] = [];
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      live = true;
+      constructor(public cb: IntersectionObserverCallback) {}
+      observe() {
+        const report = (visible: number) => {
+          if (!this.live) return;
+          const entry = {
+            isIntersecting: visible > 0,
+            boundingClientRect: { height: 200 },
+            intersectionRect: { height: visible },
+            rootBounds: { height: 844 },
+          };
+          this.cb([entry as IntersectionObserverEntry], this as never);
+        };
+        fire.push(report);
+        report(200);
+      }
+      disconnect() {
+        this.live = false;
+      }
+    },
+  );
+  return (visible: number) => {
+    for (const report of fire) report(visible);
+  };
+}
+
 /**
  * A ResizeObserver whose callback the TEST can fire again, with a new box.
  *
@@ -516,6 +549,37 @@ describe("when the engine is asked for", () => {
     await tick();
     expect(record.removedControls.at(-1), "and the chip went").toBe(record.controls[1]!.control);
     expect(record.controls, "one credit per frame change, never two at once").toHaveLength(3);
+  });
+
+  // The window is five seconds of the visitor SEEING the line (#215).
+  it("stops the credit's clock while the map is scrolled away", async () => {
+    vi.useFakeTimers();
+    try {
+      stubResizeTo(350, 200);
+      const scroll = stubScrolling();
+      const { container } = render(PropertyMap, { props: { points, label: "Land" } });
+      await vi.waitFor(() => expect(engine.created).toHaveLength(1));
+      const line = document.createElement("details");
+      line.className = "maplibregl-ctrl-attrib maplibregl-compact maplibregl-compact-show";
+      container.querySelector("[data-map-canvas]")!.append(line);
+      const open = () => line.classList.contains("maplibregl-compact-show");
+      engine.created[0]!.handlers.load?.();
+      await tick();
+
+      vi.advanceTimersByTime(MAP_CREDIT_OPEN_MS - 2000);
+      scroll(40);
+      vi.advanceTimersByTime(MAP_CREDIT_OPEN_MS * 3);
+      expect(open(), "it ran out while nobody could see it").toBe(true);
+      scroll(200);
+      vi.advanceTimersByTime(1999);
+      expect(open(), "less than what was left has passed").toBe(true);
+      vi.advanceTimersByTime(1);
+      expect(open()).toBe(false);
+      await vi.dynamicImportSettled();
+      expect(engine.created, "scrolling back must not boot a second map").toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // MapLibre names its canvas "Map" and gives it role="region", so two maps on
@@ -1774,6 +1838,52 @@ describe("pressing a pin", () => {
     pin(view.container).click();
     await tick();
     expect(view.container.querySelector("[data-map-sheet]")).not.toBeNull();
+  });
+
+  // Escape is heard on the window, so the sheet can close with focus anywhere.
+  it("moves no focus when it closes the sheet from outside it", async () => {
+    const { view } = await booted({});
+    const elsewhere = document.createElement("button");
+    document.body.append(elsewhere);
+    try {
+      const zoomIn = view.container.querySelector<HTMLElement>("[data-map-control='zoom-in']")!;
+      for (const held of [elsewhere, zoomIn]) {
+        pin(view.container).click();
+        await tick();
+        held.focus();
+        await fireEvent.keyDown(window, { key: "Escape" });
+        await tick();
+        expect(view.container.querySelector("[data-map-sheet]")).toBeNull();
+        expect(document.activeElement).toBe(held);
+      }
+    } finally {
+      elsewhere.remove();
+    }
+  });
+
+  // A pointer press or the sheet's own close leaves focus on a pin; zooming out
+  // from there merges it into a cluster and takes the button away (#224).
+  it("hands focus on when a zoom takes the pin that holds it", async () => {
+    const { view, record } = await booted({});
+    const held = pin(view.container);
+    held.focus();
+    expect(document.activeElement).toBe(held);
+    record.zoomNow = 2;
+    record.handlers.zoom?.();
+    await tick();
+    expect(held.isConnected, "premise: the zoom merged the pins").toBe(false);
+    expect(document.activeElement).not.toBe(document.body);
+    expect(view.container.contains(document.activeElement)).toBe(true);
+  });
+
+  it("leaves focus on a pin that a zoom keeps", async () => {
+    const { view, record } = await booted({});
+    const held = pin(view.container);
+    held.focus();
+    record.zoomNow = 8;
+    record.handlers.zoom?.();
+    await tick();
+    expect(document.activeElement).toBe(held);
   });
 
   it("reports the listing instead, and opens no sheet, when the caller takes it", async () => {

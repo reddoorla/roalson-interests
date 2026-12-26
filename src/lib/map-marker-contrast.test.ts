@@ -469,16 +469,11 @@ const pinBeside = garnetBeside(painted.body);
 const discBeside = garnetBeside(painted.disc);
 /** A dimmed cluster's count against its own disc. The glyph and the disc
  *  pixel next to it can sit either side of a boundary too, so the count is
- *  composited over `under` and the disc over `beside`. The marker is dimmed
- *  as ONE group, so a see-through glyph shows its own disc first. */
+ *  composited over `under` and the disc over `beside`. Only the disc is dimmed,
+ *  so a see-through glyph shows its own dimmed disc first. */
 const countBeside = (pair: Pair, alpha: number): Measured => {
   const { count: t, disc: d } = painted;
-  const cover = t.alpha + d.alpha * (1 - t.alpha);
-  const text = pair.under.rgb.map((g, i) =>
-    Math.round(
-      alpha * (t.rgb[i]! * t.alpha + d.rgb[i]! * d.alpha * (1 - t.alpha)) + (1 - alpha * cover) * g,
-    ),
-  ) as Rgb;
+  const text = over(t.rgb, over(d.rgb, pair.under.rgb, d.alpha * alpha), t.alpha);
   const disc = over(d.rgb, pair.beside.rgb, d.alpha * alpha);
   return { nominal: contrast(text, disc), worst: contrastAtWorst(text, disc) };
 };

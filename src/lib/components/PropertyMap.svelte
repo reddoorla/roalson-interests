@@ -200,8 +200,15 @@
    *  by the visitor's first pan, zoom or press, and by `creditClock`; a no-op
    *  after the first call. `boot` sets it, `destroy` clears it. */
   let settleCredit: (() => void) | null = null;
-  /** MAP_CREDIT_OPEN_MS from MapLibre's `load`: the open window's other end. */
+  /** The open window's other end: MAP_CREDIT_OPEN_MS on screen, counted from
+   *  MapLibre's `load`. It stops while the map is scrolled (or tabbed) away, so
+   *  a visitor who comes back still gets what was left of it (#215). */
   let creditClock: ReturnType<typeof setTimeout> | undefined;
+  /** Half of the map is on screen, by the boot's own rule. */
+  let onScreen = false;
+  /** Starts, or stops, `creditClock` to match `onScreen`. `boot` sets it,
+   *  `destroy` clears it. */
+  let runCreditClock: (() => void) | null = null;
 
   /** Only a rendered first frame sets this. Not "the import resolved", not
    *  "no error was thrown" — MapLibre's own `load`, which it fires when the
@@ -1006,6 +1013,15 @@
       collapse();
     };
     settleCredit = settle;
+    let left = MAP_CREDIT_OPEN_MS;
+    let since: number | undefined;
+    runCreditClock = () => {
+      if (settled || !ready) return;
+      clearTimeout(creditClock);
+      if (since !== undefined) left -= performance.now() - since;
+      since = onScreen ? performance.now() : undefined;
+      if (onScreen) creditClock = setTimeout(settle, left);
+    };
     placeCredit(untrack(() => !fullControls));
 
     // The canvas is named and focusable from construction (`markInteractive`);
@@ -1115,7 +1131,7 @@
       // The credit's clock starts at the first frame — see MAP_CREDIT_OPEN_MS
       // for why not at page load. The fade that brings the canvas up is 300ms
       // of it with motion allowed, and none under reduced motion.
-      creditClock = setTimeout(settle, MAP_CREDIT_OPEN_MS);
+      runCreditClock?.();
     });
   }
 
@@ -1124,6 +1140,7 @@
     map = null;
     placeCredit = null;
     settleCredit = null;
+    runCreditClock = null;
     clearTimeout(creditClock);
     ready = false;
     // A re-boot gets a map that has been told nothing yet, and one nobody has
@@ -1399,7 +1416,8 @@
       i >= 0 && from.matches(":focus-visible")
         ? boxEl?.querySelectorAll<HTMLElement>("[data-map-link]")[i]
         : undefined;
-    (link ?? boxEl?.querySelector<HTMLElement>("[data-map-expand]"))?.focus();
+    if (link) link.focus();
+    else boxEl?.querySelector<HTMLElement>("[data-map-expand]")?.focus({ preventScroll: true });
   }
 
   // The zoom a +/− press leaves from, and why it is not always `getZoom()`:
@@ -1611,6 +1629,16 @@
       boxEl.querySelector<HTMLElement>("[data-map-expand]")?.focus();
   });
 
+  // A marker that holds focus goes when a zoom re-clusters it: focus is handed on
+  // by `closeSheet`'s rule, rather than dropped to <body> (#224).
+  $effect.pre(() => {
+    const drawn = new Set(clusters.map(({ id }) => id));
+    const held = document.activeElement;
+    if (!(held instanceof HTMLElement) || !boxEl?.contains(held)) return;
+    const id = untrack(() => Object.keys(clusterEls).find((key) => clusterEls[key] === held));
+    if (id !== undefined && !drawn.has(id)) focusListing(held.dataset.mapPin, held);
+  });
+
   // (The `$effect` that used to hand scroll-zoom to the EXPANDED map and take
   // it back on collapse lived here. It is gone, not moved: the in-page map now
   // takes the wheel in every state, so the effect's two branches had become
@@ -1622,6 +1650,7 @@
     const host = canvasHost;
     if (!host) return;
     let cancelled = false;
+    let booted = false;
     // HALF OF IT HAS TO BE ON SCREEN, and "half" is the smaller of half the
     // map and half the window — an 837px map in a 400px window can never be
     // half of ITSELF visible, and a threshold it can never cross is a map that
@@ -1660,13 +1689,17 @@
     // content. See issue #103.
     const io = new IntersectionObserver(
       (entries) => {
-        const entry = entries.find((e) => e.isIntersecting);
+        const entry = entries.at(-1);
         if (!entry) return;
         const root = entry.rootBounds?.height ?? window.innerHeight;
         const enough = Math.min(entry.boundingClientRect.height, root) / 2;
-        if (entry.intersectionRect.height < enough) return;
-        io.disconnect();
-        if (!cancelled) void boot(host);
+        const shown = entry.isIntersecting && entry.intersectionRect.height >= enough;
+        if (shown === onScreen) return;
+        onScreen = shown;
+        runCreditClock?.();
+        if (!shown || booted || cancelled) return;
+        booted = true;
+        void boot(host);
       },
       { threshold: [0, 0.25, 0.5, 0.75, 1] },
     );
@@ -1674,6 +1707,7 @@
     return () => {
       cancelled = true;
       io.disconnect();
+      onScreen = false;
       destroy();
     };
   });
@@ -1878,7 +1912,7 @@
                   )}px"
                   style:--map-dim={dim}
                   class="absolute grid place-items-center rounded-full bg-primary font-semibold
-                    text-light tabular-nums transition-opacity motion-reduce:transition-none"
+                    text-light tabular-nums transition-colors motion-reduce:transition-none"
                 >
                   {marker.count}
                 </span>
@@ -1893,12 +1927,14 @@
            so the OSMF safe harbour wants all of it on screen, on every frame.
            Outside the picture's `aria-hidden` box, because this is the same
            licence notice the live credit puts in the accessibility tree.
-           `z-[1]`: over the canvas while it fades in, so the live credit, the
-           same box, stays under this one until the swap. Toned and sized by
+           `z-[2]`: over the canvas while it fades in, so the live credit, the
+           same box, stays under this one until the swap, and over the live
+           pins, which are `z-[1]` and up before the fade is done (#222). The
+           sheet is `z-[2]` too and later in the DOM, so it covers both. Toned and sized by
            the live credit's own rules, below; the wrapper is the container
            those rules query. -->
       <div data-map-home-query class="pointer-events-none absolute inset-0">
-        <p data-map-home-credit class="pointer-events-auto absolute bottom-0 left-0 z-[1] m-0">
+        <p data-map-home-credit class="pointer-events-auto absolute bottom-0 left-0 z-[2] m-0">
           <!-- eslint-disable-next-line svelte/no-at-html-tags -- a constant, held to the committed style's attribution by scripts/map-home.test.ts -->
           {@html MAP_HOME_CREDIT}
         </p>
@@ -1973,8 +2009,7 @@
             style:--map-dim={dim}
             style:--pin-scale={count === 1 ? pinScale(isActive, dim) : undefined}
             onclick={() => press(cluster)}
-            class="pointer-events-auto absolute top-0 left-0 cursor-pointer border-0 bg-transparent p-0
-              {count === 1 ? '' : 'transition-opacity motion-reduce:transition-none'}"
+            class="pointer-events-auto absolute top-0 left-0 cursor-pointer border-0 bg-transparent p-0"
           >
             {#if count === 1}
               <!-- `np_pin-map_4984332` — see $lib/property-map for the five
@@ -1999,7 +2034,7 @@
               <span
                 style="width:{d}px;height:{d}px;font-size:{Math.round(d * 0.42)}px"
                 class="grid place-items-center rounded-full bg-primary font-semibold text-light
-                  tabular-nums"
+                  tabular-nums transition-colors motion-reduce:transition-none"
               >
                 {count}
               </span>
@@ -2205,7 +2240,7 @@
 
   /* THE ACTIVE LISTING, FEATURED (operator, 2026-09-29; Erik, 2026-10-09).
      Every marker that is not the active listing's — live or in the picture —
-     is drawn at `--map-dim`: a cluster as a whole, from DIMMED_MARKER_OPACITY,
+     is drawn at `--map-dim`: a cluster's disc, from DIMMED_MARKER_OPACITY,
      and a pin's fill only, from DIMMED_PIN_FILL (it has no outline).
      The markup writes it only while this map HAS an active listing (`markerDimmed`); with none, no
      marker carries the attribute and all of them stay at 1. The measurement
@@ -2214,21 +2249,31 @@
      A marker under the pointer or with keyboard focus goes back to 1: a
      control that looks disabled while it is being pointed at is lying, and
      `opacity` would dim the focus ring drawn on the element with it.
+     Neither is `opacity`, which axe-core gets wrong on text: it blends the
+     count over a disc it has already dimmed, and read a two-digit cluster at
+     4.47:1 where the page paints more (#205). The count is the ground's own
+     sand, near enough, so leaving it whole changes nothing to look at.
      The change animates on Tailwind's default duration and easing
-     (`transition-opacity` on a cluster, the pin rules below on a pin, 150ms),
+     (`transition-colors` on a cluster's disc, the pin rules below on a pin, 150ms),
      except on the two pins an active swap redraws (the active pin is another
      drawing, so their paths are new and start at their dim) — and not at all under
      reduced motion (`motion-reduce:transition-none`, as on the canvas host,
      and the pin rules' own media block). The expanded overlay is this same
      box, so it needs nothing of its own. */
-  [data-map-dimmed]:not([data-map-pin], [data-map-home-pin]) {
-    opacity: var(--map-dim);
+  [data-map-dimmed][data-map-home-cluster],
+  [data-map-dimmed][data-map-cluster] > * {
+    background-color: color-mix(
+      in srgb,
+      var(--color-primary) calc(var(--map-dim) * 100%),
+      transparent
+    );
   }
   [data-map-dimmed]:is([data-map-pin], [data-map-home-pin]) > svg > path {
     fill-opacity: var(--map-dim);
   }
-  [data-map-dimmed]:is(:hover, :focus-visible) {
-    opacity: 1;
+  [data-map-dimmed][data-map-home-cluster]:hover,
+  [data-map-dimmed][data-map-cluster]:is(:hover, :focus-visible) > * {
+    background-color: var(--color-primary);
   }
   [data-map-dimmed]:is(:hover, :focus-visible) > svg > path {
     fill-opacity: 1;
