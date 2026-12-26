@@ -82,7 +82,7 @@ export function homeHeroFixture(primary: Partial<HomeHeroPrimary> = {}): Content
         },
       ],
       subheading:
-        "Straight answers, honest advice, and a team that represents your interests, not ours. Done right for over 40 years.",
+        "Straight answers, honest advice, and your interests first. That’s how we’ve done it for over 40 years.",
       buttons: [
         { label: "Properties", link: { link_type: "Web", url: "/properties" } },
         { label: "Contact us", link: { link_type: "Web", url: "https:///contact" } },

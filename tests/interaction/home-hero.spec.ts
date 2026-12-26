@@ -276,7 +276,7 @@ test("at 1440 the band is ONE column on the gutter: headline, sentence, buttons,
   await fontsArrived(page);
   await expect(page.locator(`${band} a`)).toHaveText(["Properties", "Contact us"]);
   await expect(page.locator(`${band} h1 + p`)).toHaveText(
-    "Straight answers, honest advice, and a team that represents your interests, not ours. Done right for over 40 years.",
+    "Straight answers, honest advice, and your interests first. That’s how we’ve done it for over 40 years.",
   );
   // The old band's left-hand column held an h2 and a list. Both are gone.
   await expect(page.locator(`${band} ul`)).toHaveCount(0);
