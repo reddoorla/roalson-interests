@@ -56,6 +56,9 @@ export function imgix(
   if (!isResizableImageUrl(url)) return url;
   const u = new URL(url);
   u.searchParams.set("auto", "format,compress");
+  // An explicit `fm` beats `auto=format` in imgix, and Prismic's Unsplash
+  // picker stores `fm=jpg`: left in, no browser is ever served WebP or AVIF.
+  u.searchParams.delete("fm");
   // Prismic crop URLs ship `rect` + `w` + `h` together. Overriding only `w`
   // would leave the stale `h` behind, and imgix's default `fit=clip` then caps
   // the real output width to preserve that (now wrong) box — so the srcset

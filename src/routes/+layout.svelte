@@ -13,6 +13,7 @@
     isNoindexPage,
     NOINDEX_ENFORCED,
   } from "$lib/seo";
+  import { errorLabel } from "$lib/error-label";
   import TransitionOverlay from "$lib/components/TransitionOverlay.svelte";
   import Nav from "$lib/components/Nav.svelte";
   import Footer from "$lib/components/Footer.svelte";
@@ -62,14 +63,20 @@
 
 <!-- Single head source for the whole app. Static routes feed their title
      (and optional description/image) through `page.data`; per-page <svelte:head>
-     title overrides would desync og:title, so pages set data, not tags. -->
+     title overrides would desync og:title, so pages set data, not tags. An
+     error page has no data of its own, so it is named here. -->
 <Seo
-  title={composeTitle(page.data.meta_title || page.data.title)}
+  title={composeTitle(
+    page.error ? errorLabel(page.status) : page.data.meta_title || page.data.title,
+  )}
   description={page.data.meta_description}
   image={page.data.meta_image || DEFAULT_OG_IMAGE || undefined}
   imageAlt={page.data.meta_image_alt ?? (page.data.meta_image ? undefined : DEFAULT_OG_IMAGE_ALT)}
+  imageCrop={page.data.meta_image_crop}
   url={page.url}
-  noindex={NOINDEX_ENFORCED && isNoindexPage(page.url.pathname, page.data.noindex)}
+  canonical={!page.error}
+  noindex={Boolean(page.error) ||
+    (NOINDEX_ENFORCED && isNoindexPage(page.url.pathname, page.data.noindex))}
   jsonLd={page.data.jsonLd}
 />
 <a

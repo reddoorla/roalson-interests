@@ -1,6 +1,13 @@
 import { cookie } from "@prismicio/client";
 import { createClient, linkResolver } from "$lib/prismicio";
+import type { LinkResolverFunction } from "@prismicio/client";
 import type { RequestHandler } from "./$types";
+
+// `page_media` has no page of its own: both of its photographs are drawn on
+// /properties, so that is where an editor sees the change (#192). Here and not
+// in the site's `linkResolver`, which also answers links inside content.
+const previewResolver: LinkResolverFunction = (doc) =>
+  doc.type === "page_media" ? "/properties" : linkResolver(doc);
 
 // @prismicio/svelte's `redirectToPreviewURL`, with the site's `linkResolver`.
 // That helper passes none and takes none, and the client is routes-free, so the
@@ -12,7 +19,7 @@ export const GET: RequestHandler = async ({ fetch, request, cookies }) => {
   const previewToken = params.get("token") ?? undefined;
 
   const path = await client.resolvePreviewURL({
-    linkResolver,
+    linkResolver: previewResolver,
     previewToken,
     documentID: params.get("documentId") ?? undefined,
     defaultURL: "/",

@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { handle } from "./hooks.server";
@@ -29,6 +29,46 @@ async function headersFor(
   });
   return response.headers;
 }
+
+/** netlify.toml's `/*` header block: what every prerendered page is sent. */
+function netlifyHeaders(): Map<string, string> {
+  const block = readFileSync("netlify.toml", "utf8")
+    .split("[[headers]]")
+    .find((part) => /^\s*for = "\/\*"\s*$/m.test(part));
+  if (!block) throw new Error("netlify.toml has no [[headers]] block for /*");
+  return new Map([...block.matchAll(/^\s+([A-Z][\w-]+) = "([^"]*)"$/gm)].map((m) => [m[1], m[2]]));
+}
+
+// Netlify applies netlify.toml's [[headers]] to static files only, so a page
+// rendered per request carries just what this hook sets (#232, #337).
+describe("a server-rendered response and a prerendered one", () => {
+  it("carry the same security headers", async () => {
+    const expected = netlifyHeaders();
+    expect([...expected.keys()]).toContain("Strict-Transport-Security");
+    const headers = await headersFor("/contact", "/contact");
+    for (const [name, value] of expected) expect(headers.get(name), name).toBe(value);
+  });
+
+  it("differ on the framed simulator only where framing needs it", async () => {
+    const headers = await headersFor("/slice-simulator", "/slice-simulator");
+    const unlike = [...netlifyHeaders()].filter(([name, value]) => headers.get(name) !== value);
+    expect(unlike.map(([name]) => name).sort()).toEqual([
+      "Cross-Origin-Opener-Policy",
+      "X-Frame-Options",
+    ]);
+  });
+
+  it("carry the same HSTS on an old URL's 301", async () => {
+    const response = await handle({
+      event: { url: new URL("https://example.com/prop.htm"), route: { id: null } } as never,
+      resolve: async () => new Response(null),
+    });
+    expect(response.status).toBe(301);
+    expect(response.headers.get("Strict-Transport-Security")).toBe(
+      netlifyHeaders().get("Strict-Transport-Security"),
+    );
+  });
+});
 
 describe("CMS framing", () => {
   it("keeps every ordinary page SAMEORIGIN with frame-ancestors 'self'", async () => {
