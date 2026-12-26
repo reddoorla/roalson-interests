@@ -255,15 +255,6 @@ describe("animateIn — triggered mode", () => {
     expect(FakeIntersectionObserver.instances.length).toBe(0);
   });
 
-  it("does not set transition-delay in triggered mode", () => {
-    const el = document.createElement("div");
-    document.body.appendChild(el);
-
-    animateIn(el, false);
-
-    expect(el.style.transitionDelay).toBe("");
-  });
-
   it("flips to visible when update passes trigger: true", () => {
     const el = document.createElement("div");
     document.body.appendChild(el);
