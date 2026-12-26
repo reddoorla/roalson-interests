@@ -5,6 +5,7 @@ import type { ImageField } from "@prismicio/client";
 import { cleanup, render } from "@testing-library/svelte";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { LISTING_TITLE } from "$lib/property-listing-load";
 import PageMasthead from "./PageMasthead.svelte";
 
 afterEach(cleanup);
@@ -264,7 +265,9 @@ describe("PageMasthead", () => {
       const chain: string[][] = [];
       for (let el: Element | null = title; el && el !== band.parentElement; el = el.parentElement)
         chain.push(classes(el));
-      const out = { band: classes(band), title: classes(title), chain };
+      const scrim = container.querySelector(".masthead-scrim");
+      if (!scrim) throw new Error("PageMasthead rendered no .masthead-scrim");
+      const out = { band: classes(band), title: classes(title), chain, scrim: classes(scrim) };
       cleanup();
       return out;
     })();
@@ -328,6 +331,48 @@ describe("PageMasthead", () => {
       RENDERED.chain.map((list) => cascade((s) => setAt(list, s, INK))[i]).find(Boolean),
     );
 
+    /** Each breakpoint is measured at its narrowest width. */
+    const NARROWEST: Record<string, number> = {
+      "": 320,
+      sm: 640,
+      md: 768,
+      lg: 1024,
+      xl: 1280,
+      "2xl": 1536,
+    };
+    /** The heading face's average glyph width, in em. "Our Properties" was
+     *  measured in Chromium at 0.470 (250px at 38px, 435px at 66px), one line
+     *  at every width from 320; this leaves a little room over that. */
+    const GLYPH_EM = 0.5;
+
+    /** The first value a chain of elements sets for `utility` at screen `i`. */
+    const chainRead = (i: number, utility: RegExp) =>
+      RENDERED.chain.map((list) => cascade((s) => setAt(list, s, utility))[i]).find(Boolean);
+
+    const OPACITY = /^opacity-(.+)$/;
+    /** `80` or `[0.8]` → 0.8; no class → 1. */
+    function opacity(value: string | undefined): number {
+      if (value === undefined) return 1;
+      const m = /^(?:([\d.]+)|\[([\d.]+)(%?)\])$/.exec(value);
+      if (!m) throw new Error(`opacity-${value}: not an opacity this test can measure`);
+      return m[1] ? Number(m[1]) / 100 : Number(m[2]) / (m[3] ? 100 : 1);
+    }
+
+    const padsX = cascade((s) => setAt(RENDERED.band, s, /^px-(.+)$/));
+    // Opacity multiplies through the h1 and its ancestors; the scrim's comes
+    // from its CSS rule and from an opacity-* class on its element.
+    const inkOpacity = SCREENS.map((_, i) =>
+      RENDERED.chain.reduce((product, list) => {
+        const value = cascade((s) => setAt(list, s, OPACITY))[i];
+        return product * opacity(value);
+      }, 1),
+    );
+    const SCRIM_RULE = /\.masthead-scrim\s*\{([\s\S]*?)\}/.exec(APP_CSS)?.[1] ?? "";
+    const scrimRuleOpacity = Number(/(?:^|[\s;])opacity:\s*([\d.]+)/.exec(SCRIM_RULE)?.[1] ?? 1);
+    const scrimOpacity = cascade((s) => setAt(RENDERED.scrim, s, OPACITY)).map(
+      (value) => scrimRuleOpacity * opacity(value),
+    );
+
     const breakpoints = SCREENS.map((screen, i) => {
       const tone = inks[i];
       if (!tone) throw new Error(`the h1 has no @theme text colour at ${screen || "base"}`);
@@ -335,13 +380,34 @@ describe("PageMasthead", () => {
       const least = minHeights[i] === undefined ? undefined : px(minHeights[i], "min-h");
       if (fixed === undefined && least === undefined)
         throw new Error(`the band sets no h-* or min-h-* at ${screen || "base"}`);
+      const font = ramp(ramps[i]);
+      const padX = padsX[i] === undefined ? 0 : px(padsX[i], "px");
+      const maxW = chainRead(i, /^max-w-(\[.+\])$/);
+      const grid = chainRead(i, /^grid-cols-\[(\d+fr_\d+fr)\]$/);
+      const gap = chainRead(i, /^gap-(\d+)$/);
+      const [c1, c2] = grid ? grid.split("_").map((f) => parseFloat(f)) : [1, 1];
+      const inner = Math.min(
+        NARROWEST[screen] - 2 * padX,
+        maxW === undefined ? Infinity : px(maxW, "max-w"),
+      );
+      // Beside the grid column the h1 gets, from lg; below it, the full inner box.
+      const column = grid
+        ? ((inner - (gap === undefined ? 0 : px(gap, "gap"))) * c2) / (c1 + c2)
+        : inner;
+      // LISTING_TITLE is the one title drawn over a photo. Lengthen it until it
+      // wraps and its first line climbs to where the scrim is lighter.
+      const titleWidth = LISTING_TITLE.length * GLYPH_EM * font.fontSize;
+      const lines = Math.ceil(titleWidth / column);
       return {
         name: screen || "base",
         height: Math.max(fixed ?? 0, least ?? 0),
         grows: fixed === undefined,
         pad: pads[i] === undefined ? 0 : px(pads[i], "pb"),
-        ...ramp(ramps[i]),
+        ...font,
+        lines,
         ink: tone,
+        inkOpacity: inkOpacity[i],
+        scrimOpacity: scrimOpacity[i],
       };
     }).filter(
       (b, i, all) =>
@@ -354,7 +420,7 @@ describe("PageMasthead", () => {
      *  negative margin-block lets its line box hang `margin` past each edge. */
     const lineBox = (b: Breakpoint) => {
       const bottom = b.height - b.pad + b.margin;
-      return { top: bottom - b.lineHeight, bottom };
+      return { top: bottom - b.lines * b.lineHeight, bottom };
     };
 
     /** The rows to measure. A band that only has a floor can grow, and a taller
@@ -370,30 +436,30 @@ describe("PageMasthead", () => {
     const floor = (b: Breakpoint) =>
       b.fontSize >= 24 || (b.weight >= 700 && b.fontSize >= 18.66) ? 3 : 4.5;
 
-    /** The darkest and the brightest ground the scrim can leave at row `y`:
-     *  over a pure-black photo pixel, and over a pure-white one. */
-    const grounds = (b: Breakpoint, y: number) => {
+    /** The ground the scrim leaves at row `y` over a photo pixel of grey level
+     *  `p`, with the scrim's opacity folded in. */
+    const ground = (b: Breakpoint, y: number, p: number) => {
       const { alpha, pre } = scrimAt((100 * y) / b.height);
-      return [pre, pre.map((c) => c + 255 * (1 - alpha))];
+      return pre.map((c) => c * b.scrimOpacity + p * (1 - alpha * b.scrimOpacity));
     };
 
     /** Every whole-pixel row from y0 to y1 inclusive — the span each check scans. */
     const rows = (y0: number, y1: number) =>
       Array.from({ length: Math.ceil(y1) - Math.floor(y0) + 1 }, (_, i) => Math.floor(y0) + i);
 
-    /** The lowest ratio any photograph can give `rgb` across rows y0–y1. An ink
-     *  whose luminance lies between a row's darkest and brightest ground is
-     *  matched exactly by some photo there, so that row scores 1:1. */
-    const worst = (b: Breakpoint, y0: number, y1: number, rgb: number[]) =>
-      Math.min(
-        ...rows(y0, y1).map((y) => {
-          const [dark, light] = grounds(b, y);
-          const l = luminance(rgb);
-          if (l < luminance(dark)) return contrast(rgb, dark);
-          if (l > luminance(light)) return contrast(rgb, light);
-          return 1;
-        }),
-      );
+    /** The lowest ratio any photograph can give the h1 across rows y0–y1: every
+     *  grey level a photo pixel can hold, through the scrim, with the h1's own
+     *  opacity blending its ink over the ground it lands on. */
+    const worst = (b: Breakpoint, y0: number, y1: number, rgb: number[]) => {
+      let lowest = Infinity;
+      for (const y of rows(y0, y1))
+        for (let p = 0; p <= 255; p++) {
+          const g = ground(b, y, p);
+          const ink = rgb.map((c, k) => b.inkOpacity * c + (1 - b.inkOpacity) * g[k]);
+          lowest = Math.min(lowest, contrast(ink, g));
+        }
+      return lowest;
+    };
 
     it.each(breakpoints)(
       "clears WCAG AA under the h1 at $name, over any pixel a photo can hold",
