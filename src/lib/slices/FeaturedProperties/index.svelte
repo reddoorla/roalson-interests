@@ -370,7 +370,7 @@
   //    value — two seconds after a clock turn, 1.02994 to 1.03 (KEN_BURNS was
   //    0.03 then): a still photo.
   //  - NOT `eligible` (reduced motion, one listing) OR NOT HYDRATED: no style
-  //    at all. Under reduced motion app.css cuts every transition to 0.01ms,
+  //    at all. Under reduced motion app.css cuts every transition to 0s,
   //    which would SNAP a declared end scale and hold it; and an end scale in
   //    the server's markup would be the photo's first style, with nothing for
   //    a transition to start from. Nor before `primed` (below).

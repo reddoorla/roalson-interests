@@ -180,7 +180,16 @@
   // the `fixed` that `mounted` gives it. jsdom has no layout and cannot see
   // this; tests/interaction/nav.spec.ts reloads past the gate.
   $effect(() => {
-    if (mounted && gated) untrack(readGate);
+    if (!mounted || !gated) return;
+    untrack(readGate);
+    // The same route's content can change under the bar with no navigation,
+    // scroll or resize: a Prismic preview refresh adds or drops the hero (#44).
+    // That changes the page's height, which is what this watches.
+    const main = document.querySelector("main");
+    if (!main || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(readGate);
+    observer.observe(main);
+    return () => observer.disconnect();
   });
 
   onMount(() => {

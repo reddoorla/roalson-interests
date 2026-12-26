@@ -1,3 +1,4 @@
+import { tick } from "svelte";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, fireEvent, cleanup } from "@testing-library/svelte";
 import Nav from "./Nav.svelte";
@@ -298,6 +299,42 @@ describe("Nav — the homepage's gated wordmark", () => {
     await scrollTo(200);
     expect(bar.hasAttribute("data-floating")).toBe(false);
     expect(resting(garnet)).not.toContain("opacity-0");
+  });
+
+  // A Prismic preview refresh swaps the page's content in place: no navigation,
+  // no scroll, no resize of the window (#44).
+  it("re-reads the gate when the page's own content changes under it", async () => {
+    let resized = () => {};
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe() {}
+        disconnect = disconnect;
+      },
+    );
+    const main = document.createElement("main");
+    document.body.append(main);
+    try {
+      layOut();
+      const { getByRole, unmount } = render(Nav, gatedProps);
+      const bar = getByRole("navigation", { name: "Primary" });
+      expectHeld(bar);
+      band!.remove();
+      resized();
+      await tick();
+      expect(resting(parts(bar).reverse), "the hero is gone, so nothing holds it").not.toContain(
+        "opacity-0",
+      );
+      unmount();
+      expect(disconnect).toHaveBeenCalled();
+    } finally {
+      main.remove();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("a gate on the page is nothing without the claim — every other route keeps the bar as built", async () => {

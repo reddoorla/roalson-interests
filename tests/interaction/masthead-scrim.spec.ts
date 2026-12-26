@@ -217,9 +217,8 @@ const read = (page: Page) =>
   );
 
 /** Hide the h1 — and, for the white ground, the photo — and WAIT until the
- *  page wears it, descendants included, through ./force-style (under the
- *  harness's `reduce` a child inherits `hidden` through a transition of its
- *  own, #170). */
+ *  page wears it, descendants included, through ./force-style (a child
+ *  inherits `hidden` through any transition of its own, #170). */
 async function strip(page: Page, ground: "white" | "photo") {
   const writes: StyleWrite[] = [[`${BAND} h1`, "visibility", "hidden"]];
   if (ground === "white") {
