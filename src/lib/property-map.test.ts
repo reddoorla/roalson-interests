@@ -175,9 +175,11 @@ describe("the pins a section carries", () => {
     const [p] = sectionPoints([
       propertyFixture({ title: "25331 IH 10 West" }, { id: "a", uid: "25331-ih-10-west" }),
     ]);
-    expect(p!.mapsUrl).toBe("https://www.google.com/maps/search/?api=1&query=29.6572,-98.6297");
+    expect(p!.mapsUrl).toBe(
+      "https://www.google.com/maps/search/?api=1&query=29.6773878,-98.638346",
+    );
     expect(p!.directionsUrl).toBe(
-      "https://www.google.com/maps/dir/?api=1&destination=29.6572,-98.6297",
+      "https://www.google.com/maps/dir/?api=1&destination=29.6773878,-98.638346",
     );
     expect(p!.href).toBe("/properties/25331-ih-10-west");
   });

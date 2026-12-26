@@ -1045,6 +1045,21 @@ describe("every other marker, while one is active", () => {
       for (const pin of container.querySelectorAll("[data-map-home-pin='b']"))
         expect(opacityOf(pin)).toBe(DIMMED_PIN_FILL);
     });
+
+    it("…and every disc is dimmed in the picture when the active listing is in none", async () => {
+      // `b` is 300 km from the cluster, so it is drawn as its own pin and the
+      // disc that holds `a` and `c` is one the active listing does not hold.
+      const { container } = render(PropertyMap, {
+        props: { points: clustered, label: "Land", engine: "off", active: "b" },
+      });
+      await tick();
+      const discs = [...container.querySelectorAll("[data-map-home-cluster]")];
+      expect(discs.length, "premise: the picture groups `a` and `c`").toBeGreaterThan(0);
+      for (const disc of discs) {
+        expect(opacityOf(disc)).toBe(DIMMED_MARKER_OPACITY);
+        expect(disc.hasAttribute("data-map-dimmed")).toBe(true);
+      }
+    });
   });
 
   it("draws the server's picture the same way: the active pin at 1, the rest dimmed", async () => {

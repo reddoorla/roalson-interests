@@ -359,7 +359,7 @@ const featuredPicks = (): FeaturedPick[] => [
       { text: "New Ownership and Property Management!" },
       { text: "Great visibility and excellent location in the far NW submarket" },
     ],
-    location: { latitude: 29.6572, longitude: -98.6297 },
+    location: { latitude: 29.6773878, longitude: -98.638346 },
   }),
   featuredPickFixture("101-w-commerce-street", "arFhaRIAACcALcQN", {
     title: "101 W. Commerce Street",
@@ -381,7 +381,7 @@ const featuredPicks = (): FeaturedPick[] => [
         text: 'The property is also one block away from the new apartment project called "300 Main."',
       },
     ],
-    location: { latitude: 29.4246, longitude: -98.4946 },
+    location: { latitude: 29.4253747, longitude: -98.4939913 },
   }),
   featuredPickFixture("13810-lookout-road", "arFhUhIAACkALcOD", {
     title: "13810 Lookout Road",
@@ -400,7 +400,7 @@ const featuredPicks = (): FeaturedPick[] => [
         text: "Office area consists of three offices, wet bar/break area and large open office with counter",
       },
     ],
-    location: { latitude: 29.5702, longitude: -98.3358 },
+    location: { latitude: 29.5658789, longitude: -98.3668426 },
   }),
 ];
 

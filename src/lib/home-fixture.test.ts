@@ -10,7 +10,12 @@ import { featuredLaunchFixture, featuredPropertiesFixture } from "./home-fixture
 // that reaches Prismic, so the fixture follows it.
 type Listing = {
   uid: string;
-  data: { title: string; size_label?: string; highlights?: { text: string }[] };
+  data: {
+    title: string;
+    size_label?: string;
+    highlights?: { text: string }[];
+    location?: { latitude: number; longitude: number };
+  };
 };
 const seed = new Map(
   (
@@ -23,7 +28,12 @@ const seed = new Map(
 type Pick = {
   property: {
     uid: string;
-    data: { title: string; size_label: string | null; highlights: { text: string }[] };
+    data: {
+      title: string;
+      size_label: string | null;
+      highlights: { text: string }[];
+      location: { latitude: number; longitude: number };
+    };
   };
 };
 const picks = (slice: { primary: { properties: unknown } }) =>
@@ -41,6 +51,9 @@ describe("home-fixture's featured listings are the seed's, word for word", () =>
       expect(listing, uid).toBeDefined();
       expect(data.title, uid).toBe(listing!.title);
       expect(data.size_label, uid).toBe(listing!.size_label);
+      // The map places each listing by these coordinates: a fixture that
+      // drifts from the seed puts the pin where no real listing is.
+      expect(data.location, uid).toEqual(listing!.location);
       // A slide may carry fewer bullets than its listing (the comp draws two),
       // never other words, and never in another order.
       const texts = data.highlights.map((h) => h.text);

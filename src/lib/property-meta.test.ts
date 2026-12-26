@@ -72,7 +72,7 @@ describe("propertyJsonLd", () => {
       datePosted: "2026-09-01T00:00:00+0000",
       about: {
         "@type": "Place",
-        geo: { "@type": "GeoCoordinates", latitude: 29.6572, longitude: -98.6297 },
+        geo: { "@type": "GeoCoordinates", latitude: 29.6773878, longitude: -98.638346 },
       },
     });
   });

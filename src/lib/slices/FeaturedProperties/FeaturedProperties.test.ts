@@ -508,7 +508,9 @@ describe("FeaturedProperties slice", () => {
       expect(region.style.opacity).not.toBe("0");
       const travel = /translateY\(([^)]*)\)/.exec(region.style.transform)?.[1] ?? "0";
       expect(parseFloat(travel), "no travel").toBe(0);
-      expect(region.style.transition).toBe("");
+      expect(region.style.cssText, "no reveal transition left on the card").not.toContain(
+        "transition",
+      );
     });
   });
 
