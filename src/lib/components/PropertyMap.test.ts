@@ -1168,8 +1168,7 @@ describe("every other marker, while one is active", () => {
   });
 
   it("draws the pin a visitor pressed at 1 while the sheet names it, and dims it after", async () => {
-    // The homepage band passes no `onselect`, so a press opens the sheet and
-    // leaves `active` where the slide on stage put it.
+    // With no `onselect` a press opens the sheet and leaves `active` alone.
     const { view } = await booted({ active: "a" });
     const b = () => view.container.querySelector<HTMLButtonElement>("[data-map-pin='b']");
     expect(opacityOf(b()), "premise: dimmed before").toBe(DIMMED_PIN_FILL);
@@ -1874,6 +1873,22 @@ describe("pressing a pin", () => {
     expect(held.isConnected, "premise: the zoom merged the pins").toBe(false);
     expect(document.activeElement).not.toBe(document.body);
     expect(view.container.contains(document.activeElement)).toBe(true);
+  });
+
+  // Expand would turn the next Enter or Space into a full-window overlay.
+  it("hands focus to the map, not to expand, when a zoom splits the cluster that holds it", async () => {
+    const { view, record } = await booted({});
+    record.zoomNow = 2;
+    record.handlers.zoom?.();
+    await tick();
+    const held = view.container.querySelector<HTMLButtonElement>("[data-map-cluster]")!;
+    held.focus();
+    expect(document.activeElement, "premise: a cluster holds focus").toBe(held);
+    record.zoomNow = 12;
+    record.handlers.zoom?.();
+    await tick();
+    expect(held.isConnected, "premise: the zoom split it").toBe(false);
+    expect(document.activeElement).toBe(view.container.querySelector("[data-map-canvas] canvas"));
   });
 
   it("leaves focus on a pin that a zoom keeps", async () => {

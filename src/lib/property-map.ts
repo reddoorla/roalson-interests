@@ -686,8 +686,8 @@ export interface CameraState {
    * ALONG. `home` made the fixed frame what "nothing is active" resolves to,
    * so a map with no active listing stays where its picture is. It said
    * nothing about a map that HAS one: `active` is non-null at boot on the
-   * homepage band (slide 0 from the start) and on `/properties` above `lg`
-   * whenever the visitor arrives already scrolled, and there the first frame
+   * homepage band while it had a map (slide 0 from the start), and on
+   * `/properties` above `lg` whenever the visitor arrives already scrolled, and there the first frame
    * after `load` answered `fly` — a 500ms flight that begins INSIDE the 300ms
    * cross-fade. Measured on a production build with `reducedMotion:
    * "no-preference"`, sampling every animation frame on which both sets of

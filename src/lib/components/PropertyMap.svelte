@@ -1380,8 +1380,8 @@
    * first, or the sheet's removal drops it to <body> — inside the overlay's
    * dialog too. A keyboard's goes to the listing's link in the list: named,
    * and its chip is the ring (the pin is `aria-hidden`, a button with no name).
-   * A pointer's goes to the pin that opened it while that pin is pressable and
-   * in view, since a focus on the link would draw its chip; else to expand.
+   * A pointer's goes to the pin that opened it while that pin is in
+   * view, since a focus on the link would draw its chip; else to expand.
    */
   function closeSheet() {
     const held = document.activeElement;
@@ -1394,7 +1394,6 @@
             const r = p.getBoundingClientRect();
             return (
               p.dataset.mapPin === id &&
-              !p.disabled &&
               r.right > view.left &&
               r.left < view.right &&
               r.bottom > view.top &&
@@ -1629,14 +1628,19 @@
       boxEl.querySelector<HTMLElement>("[data-map-expand]")?.focus();
   });
 
-  // A marker that holds focus goes when a zoom re-clusters it: focus is handed on
-  // by `closeSheet`'s rule, rather than dropped to <body> (#224).
+  // A marker that holds focus goes when a zoom re-clusters it, and focus is
+  // handed on rather than dropped to <body> (#224). A pin's goes by
+  // `closeSheet`'s rule. A cluster names no listing, and pressing one splits
+  // it: its focus goes to the map, where the arrows pan and a second Enter
+  // opens nothing.
   $effect.pre(() => {
     const drawn = new Set(clusters.map(({ id }) => id));
     const held = document.activeElement;
     if (!(held instanceof HTMLElement) || !boxEl?.contains(held)) return;
     const id = untrack(() => Object.keys(clusterEls).find((key) => clusterEls[key] === held));
-    if (id !== undefined && !drawn.has(id)) focusListing(held.dataset.mapPin, held);
+    if (id === undefined || drawn.has(id)) return;
+    if (held.dataset.mapPin) focusListing(held.dataset.mapPin, held);
+    else canvasHost?.querySelector("canvas")?.focus({ preventScroll: true });
   });
 
   // (The `$effect` that used to hand scroll-zoom to the EXPANDED map and take
@@ -1932,9 +1936,10 @@
            pins, which are `z-[1]` and up before the fade is done (#222). The
            sheet is `z-[2]` too and later in the DOM, so it covers both. Toned and sized by
            the live credit's own rules, below; the wrapper is the container
-           those rules query. -->
-      <div data-map-home-query class="pointer-events-none absolute inset-0">
-        <p data-map-home-credit class="pointer-events-auto absolute bottom-0 left-0 z-[2] m-0">
+           those rules query, and carries the z because a size container is a
+           stacking context of its own in older browsers. -->
+      <div data-map-home-query class="pointer-events-none absolute inset-0 z-[2]">
+        <p data-map-home-credit class="pointer-events-auto absolute bottom-0 left-0 m-0">
           <!-- eslint-disable-next-line svelte/no-at-html-tags -- a constant, held to the committed style's attribution by scripts/map-home.test.ts -->
           {@html MAP_HOME_CREDIT}
         </p>
@@ -2222,10 +2227,16 @@
     background-color: var(--map-home-ground);
     background-repeat: no-repeat;
     background-position: center center;
-    /* On whole pixels. Centred in a box of the other parity the picture sits
-       half a pixel off and the browser resamples all of it, which cost a
-       phone a third of its sharpness (#141). */
-    background-position: round(down, 50%, 1px) round(down, 50%, 1px);
+  }
+  /* On whole pixels. Centred in a box of the other parity the picture sits
+     half a pixel off and the browser resamples all of it, which cost a phone a
+     third of its sharpness (#141). In `@supports` because the minifier drops
+     an earlier declaration of the same property, and a browser without
+     `round()` would be left with the picture in the corner. */
+  @supports (background-position: round(down, 50%, 1px)) {
+    [data-map-home-frame] {
+      background-position: round(down, 50%, 1px) round(down, 50%, 1px);
+    }
   }
   @container (0px < height < 300px) {
     [data-map-home-frame="compact"] {

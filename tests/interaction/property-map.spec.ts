@@ -2002,6 +2002,9 @@ test("a pin under the picture's credit does not cover it during the fade", async
     });
     await page.goto(PROPERTIES);
     await hydrated(page);
+    await page.addStyleTag({
+      content: "[data-map-canvas] { transition-duration: 1.5s !important }",
+    });
     await page.locator(MAP).first().scrollIntoViewIfNeeded();
     await drawn(page);
     await expect(page.locator("[data-map-home-credit]").first()).toBeHidden();
@@ -2011,6 +2014,30 @@ test("a pin under the picture's credit does not cover it during the fade", async
   } finally {
     await context.close();
   }
+});
+
+// Read from the stylesheet the page was served: a minifier merges two
+// declarations of one property, and the plain one is all an older browser has.
+test("the picture is centred for a browser without round()", async ({ page }) => {
+  await page.goto(PROPERTIES);
+  const plain = await page.evaluate(() =>
+    [...document.styleSheets]
+      .filter((sheet) => !sheet.href || new URL(sheet.href).origin === location.origin)
+      .flatMap((sheet) => [...sheet.cssRules])
+      .flatMap((rule) =>
+        rule instanceof CSSLayerBlockRule
+          ? [...(rule.cssRules as Iterable<CSSRule> & CSSRuleList)]
+          : [rule],
+      )
+      .filter(
+        (rule): rule is CSSStyleRule =>
+          rule instanceof CSSStyleRule && rule.selectorText.includes("[data-map-home-frame]"),
+      )
+      .map((rule) => rule.style.backgroundPosition)
+      .filter(Boolean),
+  );
+  expect(plain.length, "a rule outside @supports places the picture").toBeGreaterThan(0);
+  for (const position of plain) expect(position).not.toContain("round");
 });
 
 // Centred at half a pixel, the browser resamples the whole picture (#141). So
