@@ -13984,3 +13984,19 @@ The promotion to `main` (#436) went red on CodeQL: "Incomplete string escaping o
 The alert arrived at the promotion because CodeQL does not run on PRs into `staging`, so nothing before that point had scanned the line. It is not a required check on `main`, and the promotion could have merged red; the operator chose to fix the line first. Whether CodeQL should also scan PRs into `staging` was not decided here.
 
 What a visitor sees: nothing different. Lands on `staging`.
+
+## 2026-12-26 — Text that holds still, motion that snaps, and a nightly on the shipped bundle (`claude/issue-cleanup-css`, #441)
+
+Thirteen issues about CSS and the browser gates, in one PR because they share `app.css` and the nightly. The PR body has the table of page heights and the mutations; this is what is worth keeping.
+
+**The first production nightly found a live bug, and it was not in this branch.** `history-scroll.spec.ts` had only ever been run by hand. On a production build four of its six cases landed at 0 where they expect the saved position, on `staging` as well. The cause is `Cross-Origin-Opener-Policy`: a reload whose response carries a different value from the page the visit began on makes Chromium drop the history entry's state and its scroll position. A plain two-page server reproduces it with nothing of ours on it. On roalson.com that is a visitor who lands on /contact (rendered by the function, so without netlify.toml's headers), goes to /properties and reloads. #438 fixes it by giving function responses the same headers, which it did for other reasons; it is on `staging` and reaches visitors with the next promotion. `vite preview` still had it the other way round, prerendered files bare and hook answers dressed, so `scripts/preview-headers.ts` makes the preview server send what Netlify sends.
+
+**`0.01ms` is not zero.** The reduced-motion reset gave every element a transition of `all` for 0.01ms, which draws a frame at the old value. That was the whole of #286: Go Back from a bio page landed about 80px off, because `<main>` still had its old padding when the router scrolled.
+
+**The font-swap test that first came with #220 could not fail.** It compared positions on /properties, whose tabs have changed since the issue was written, and stayed green with the fix removed. It now compares line length, which is 6.3% off at weight 400 without the metrics. Digits alone still run narrow in the fallback (3.8% at 400, 8.0% at 600, measured in review); prose is within 1.3%.
+
+**A fail-safe can undo itself.** With the featured card shown at 8 seconds by CSS, a bundle that arrived at 9 would have hidden it again to play its reveal. `animateIn` now leaves alone what the fail-safe has shown. Found in review. The wordmark is still held again at hydration, which is its own rule at the top of the homepage.
+
+Five specs had been skipping on a production build because "/dev/* 404s there (#120)", which stopped being true when the gate began building the fixtures in. The skips are gone and all of them pass.
+
+What a visitor sees: no jump as the font arrives, Go Back landing where it should with reduced motion on, and a homepage that shows its name and featured card even if the script never loads. Lands on `staging`.

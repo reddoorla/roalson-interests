@@ -17,7 +17,7 @@ import { DARK } from "./palette";
 //     after "Commercial" at every `lg` width.
 //
 // /dev/home is the home route's own markup over fixture data, through the real
-// layout. /dev/* 404s on every production build, so nothing in THIS file runs
+// layout. The site's own build 404s /dev/*, so the page itself is not measured
 // there (issue #28). home-hero-live.spec.ts re-runs the column and the served
 // face's line widths on `/`, which a production build does serve.
 //

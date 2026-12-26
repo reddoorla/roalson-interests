@@ -5,10 +5,10 @@ import { hydrated } from "./hydrated";
 
 // forceStyle (./force-style.ts), and the harness trap it exists for (#170).
 //
-// The first two cases are the CONTROL: they show the trap is real on this page
-// under this harness, and that it is the reduce rule's and not the browser's.
-// Without them the third case could pass on a page where nothing lags, and so
-// would prove nothing about the helper.
+// The trap was app.css's: its reduced-motion rule once left a 0.01ms transition
+// of `all` on every element, so the first two cases read 0 only while that
+// rule's duration is a true 0 (#223). The third gives the bar's descendants a
+// transition of their own first, or the helper would have nothing to beat.
 //
 // On /contact because it answers on both servers (its `load` touches no CMS)
 // and carries the whole bar: wordmark, CTA and menu button.
@@ -53,33 +53,35 @@ async function open(page: Page) {
   expect(before.visible, "and they are visible to begin with").toBe(before.descendants);
 }
 
-test("under the harness's `reduce`, the bar's descendants are still visible in the task that hid it", async ({
+test("under the harness's `reduce`, hiding the bar hides every descendant in the same task", async ({
   page,
 }) => {
   await open(page);
   expect(await motion(page)).toBe("reduce");
   const read = await hideBarOnly(page);
   expect(read.bar).toBe("hidden");
-  expect(read.visible, "descendants mid-transition to hidden").toBeGreaterThan(0);
+  expect(read.visible, "descendants mid-transition to hidden").toBe(0);
 });
 
 test.describe("with motion allowed", () => {
   test.use({ contextOptions: { reducedMotion: "no-preference" } });
 
-  test("the same write hides every descendant at once: the lag is the reduce rule's", async ({
-    page,
-  }) => {
+  test("the same write hides every descendant at once", async ({ page }) => {
     await open(page);
     expect(await motion(page)).toBe("no-preference");
     const read = await hideBarOnly(page);
     expect(read.bar).toBe("hidden");
     expect(read.visible).toBe(0);
   });
-});
 
-test("forceStyle does not return until every descendant is hidden", async ({ page }) => {
-  await open(page);
-  expect(await motion(page)).toBe("reduce");
-  await forceStyle(page, [[BAR, "visibility", "hidden"]], "the bar never hid");
-  expect((await stillVisible(page)).visible).toBe(0);
+  test("forceStyle does not return until every descendant is hidden", async ({ page }) => {
+    await open(page);
+    await page.addStyleTag({
+      content: `${BAR} * { transition: visibility 1s !important; }`,
+    });
+    const read = await hideBarOnly(page);
+    expect(read.visible, "the descendants have a transition to beat").toBeGreaterThan(0);
+    await forceStyle(page, [[BAR, "visibility", "hidden"]], "the bar never hid");
+    expect((await stillVisible(page)).visible).toBe(0);
+  });
 });

@@ -38,7 +38,6 @@ import { axe } from "./axe";
 const HOME = "/dev/home";
 
 const BAND = "[data-pinned-band]";
-const SPACER = ".pinned-band-spacer";
 
 /** Positive evidence of hydration: only the footer's own effect writes this.
  *
@@ -69,7 +68,7 @@ const motion = (page: Page) =>
 /** Viewport rects of the three boxes the mechanism is made of, and the page. */
 const read = (page: Page) =>
   page.evaluate(
-    ([bandSel, spacerSel]) => {
+    ([bandSel]) => {
       const rect = (el: Element | null) => {
         if (!el) throw new Error("missing element");
         const r = el.getBoundingClientRect();
@@ -82,12 +81,13 @@ const read = (page: Page) =>
         reach: document.documentElement.scrollHeight - window.innerHeight,
         docHeight: document.documentElement.scrollHeight,
         band: rect(document.querySelector(bandSel)),
-        spacer: rect(document.querySelector(spacerSel)),
+        // <main>'s `::after`: the room the band travels in.
+        room: parseFloat(getComputedStyle(document.querySelector("main")!, "::after").height) || 0,
         footer: rect(footer),
         footerMargin: getComputedStyle(footer!).marginTop,
       };
     },
-    [BAND, SPACER],
+    [BAND],
   );
 
 /** Instant, then wait until the page has actually arrived. Clamped reads (the
@@ -110,7 +110,6 @@ async function open(page: Page, width: number, height: number, url = HOME) {
   await page.goto(url);
   await hydrated(page);
   await expect(page.locator(BAND)).toHaveCount(1);
-  await expect(page.locator(SPACER)).toHaveCount(1);
 }
 
 test.describe("with motion allowed", () => {
@@ -126,13 +125,13 @@ test.describe("with motion allowed", () => {
     await expect(page.locator(BAND)).toHaveCSS("height", "800px");
     await expect(page.locator(BAND)).toHaveCSS("position", "sticky");
 
-    // At rest. The spacer is the footer's height — a real one, not jsdom's 0 —
+    // At rest. The band's room is the footer's height — a real one, not jsdom's 0 —
     // and the footer is laid back over it: its top is the band's bottom, and
     // the document ends where the footer ends.
     const rest = await read(page);
     expect(rest.scrollY).toBe(0);
     expect(rest.footer.height, "a real footer").toBeGreaterThan(400);
-    expect(Math.abs(rest.spacer.height - rest.footer.height)).toBeLessThan(0.05);
+    expect(Math.abs(rest.room - rest.footer.height)).toBeLessThan(0.05);
     expect(Math.abs(rest.footer.top - rest.band.bottom), "footer on the band's heel").toBeLessThan(
       0.5,
     );
@@ -232,8 +231,8 @@ test.describe("with motion allowed", () => {
     await expect
       .poll(async () => {
         const at = await read(page);
-        return Math.abs(at.spacer.height - at.footer.height);
-      }, "the spacer follows the footer's new height")
+        return Math.abs(at.room - at.footer.height);
+      }, "the room follows the footer's new height")
       .toBeLessThan(0.05);
     expect(await motion(page)).toBe("no-preference");
 
@@ -292,7 +291,7 @@ test.describe("with motion allowed", () => {
       document.querySelector("main")!.append(after);
     }, OFF_WHITE);
     await expect(band).toHaveCSS("position", "static");
-    await expect(page.locator(SPACER)).toHaveCSS("height", "0px");
+    expect((await read(page)).room).toBe(0);
     await expect(footer).toHaveCSS("margin-top", "0px");
 
     const rest = await read(page);
@@ -379,7 +378,7 @@ test.describe("with motion allowed", () => {
       // The rules still match — the band IS sticky — but both lengths fall
       // back to 0, so it has no room to travel and the footer keeps its place.
       await expect(page.locator(BAND)).toHaveCSS("position", "sticky");
-      await expect(page.locator(SPACER)).toHaveCSS("height", "0px");
+      expect((await read(page)).room).toBe(0);
       await expect(page.locator("footer")).toHaveCSS("margin-top", "0px");
 
       const rest = await read(page);
@@ -408,7 +407,7 @@ test.describe("under prefers-reduced-motion: reduce (what the shared config forc
     // Hydrated — the footer HAS published its height — and still nothing reads it.
     await expect(page.locator(BAND)).toHaveCSS("position", "static");
     await expect(page.locator(BAND)).toHaveCSS("height", "800px");
-    await expect(page.locator(SPACER)).toHaveCSS("height", "0px");
+    expect((await read(page)).room).toBe(0);
     await expect(page.locator("footer")).toHaveCSS("margin-top", "0px");
 
     const rest = await read(page);

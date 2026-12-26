@@ -63,10 +63,8 @@
   //
   //    The server renders it hidden — visible-then-hidden would flash a
   //    wordmark at every visitor before hydration — and app.html's <noscript>
-  //    style shows it to a browser that will never run the gate. The residual
-  //    is (3)'s case: script on, bundle never arrives, and the homepage's bar
-  //    has no VISIBLE home link. That is the page where it matters least, and
-  //    the trigger's fallback lands on the footer, whose wordmark is one.
+  //    style shows it to a browser that will never run the gate. With script
+  //    on and a bundle that never arrives, app.css shows it after 8s (#43).
   //
   //    A claim with no gate element in the DOM (a `home` document with no hero
   //    slice) is no gate: the bar behaves as in (1) and shows its wordmark.
@@ -180,7 +178,16 @@
   // the `fixed` that `mounted` gives it. jsdom has no layout and cannot see
   // this; tests/interaction/nav.spec.ts reloads past the gate.
   $effect(() => {
-    if (mounted && gated) untrack(readGate);
+    if (!mounted || !gated) return;
+    untrack(readGate);
+    // The same route's content can change under the bar with no navigation,
+    // scroll or resize: a Prismic preview refresh adds or drops the hero (#44).
+    // That changes the page's height, which is what this watches.
+    const main = document.querySelector("main");
+    if (!main || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(readGate);
+    observer.observe(main);
+    return () => observer.disconnect();
   });
 
   onMount(() => {

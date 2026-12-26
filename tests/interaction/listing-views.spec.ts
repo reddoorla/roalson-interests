@@ -23,7 +23,6 @@ import { axe } from "./axe";
 const FIXTURE = "/dev/properties";
 const LIVE = "/properties";
 const PREVIEW = process.env.REDDOOR_GATE_SERVER === "preview";
-const NO_FIXTURE = "/dev/* 404s on a production build (#120)";
 const WIDE = { width: 1440, height: 900 };
 
 const sectionOf = (page: Page, id: string) =>
@@ -58,8 +57,6 @@ async function expectView(page: Page, view: "land" | "improved" | "all" | "list"
 }
 
 test.describe("with no script", { tag: "@smoke" }, () => {
-  test.skip(PREVIEW, NO_FIXTURE);
-
   test("a shared #improved link is filtered on first paint, and does not scroll", async ({
     browser,
   }) => {
@@ -100,7 +97,6 @@ test.describe("with no script", { tag: "@smoke" }, () => {
 });
 
 test.describe("hydrated", () => {
-  test.skip(PREVIEW, NO_FIXTURE);
   test.use({ viewport: WIDE });
 
   test("a hidden section stays mounted: its map is booted and full-size when it returns", async ({

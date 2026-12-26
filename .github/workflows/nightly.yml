@@ -25,6 +25,13 @@ jobs:
   playwright:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        # `preview` is the shipped bundle: `vite build`, then `vite preview`, with
+        # the /dev fixtures built in. A map or motion bug can be right under
+        # `vite dev` and wrong there.
+        server: [dev, preview]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -40,16 +47,18 @@ jobs:
       - run: sudo rm -f /etc/apt/sources.list.d/google-chrome.list
       - run: pnpm exec playwright install --with-deps chromium
 
-      - name: Playwright (${{ inputs.script || 'test:nightly' }})
+      - name: Playwright (${{ inputs.script || 'test:nightly' }}, ${{ matrix.server }})
         env:
           SCRIPT: ${{ inputs.script || 'test:nightly' }}
           PLAYWRIGHT_HTML_OPEN: never
+          REDDOOR_GATE_SERVER: ${{ matrix.server }}
+          VITE_REDDOOR_GATE_FIXTURES: ${{ matrix.server == 'preview' && '1' || '' }}
         run: pnpm run "$SCRIPT" --reporter=github,html
 
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-${{ github.run_id }}
+          name: playwright-${{ matrix.server }}-${{ github.run_id }}
           path: |
             playwright-report/
             test-results/

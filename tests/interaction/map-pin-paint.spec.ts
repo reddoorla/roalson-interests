@@ -3,8 +3,6 @@ import { expect, test, type Locator } from "@playwright/test";
 import { hydrated } from "./hydrated";
 import { scrollMapToBoot } from "./map-boot";
 
-const PREVIEW = process.env.REDDOOR_GATE_SERVER === "preview";
-
 // Erik, 2026-10-12: no stroke round the dimmed pins, and the active pin is his
 // Ri-Pin2. A scaffold check: both are design values a human may change.
 
@@ -45,7 +43,6 @@ async function expectTipsOnTheirPoints(active: Locator, other: Locator) {
 test("a dimmed pin is drawn with no outline, on the picture and on the live map", async ({
   page,
 }) => {
-  test.skip(PREVIEW, "/dev/* 404s on a production build (#120)");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/dev/properties");
   await hydrated(page);
@@ -61,7 +58,6 @@ test("a dimmed pin is drawn with no outline, on the picture and on the live map"
 test("the active pin's tip sits on its listing's point, as a dimmed pin's does", async ({
   page,
 }) => {
-  test.skip(PREVIEW, "/dev/* 404s on a production build (#120)");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/dev/properties");
   await hydrated(page);
@@ -105,7 +101,6 @@ test(
   "a dimmed pin is painted at its own dim, on the picture and on the live map",
   { tag: "@smoke" },
   async ({ page }) => {
-    test.skip(PREVIEW, "/dev/* 404s on a production build (#120)");
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/dev/properties");
     await hydrated(page);

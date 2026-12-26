@@ -2365,11 +2365,10 @@
 {/if}
 
 <style>
-  /* No transition on the root. Under reduced motion app.css gives every
-     element a 0.01ms `transition: all`, so a height that changes at `lg`
-     (the band's `lg:h-full` to `h-50`) is drawn at its old value for a
-     frame: 0 tall below lg, which unmounted the control column under a
-     keyboard's focus. */
+  /* No transition on the root, whatever a class on it says: a height that
+     changes at `lg` (the band's `lg:h-full` to `h-50`) would be drawn part-way,
+     0 tall below lg, and that unmounts the control column under a keyboard's
+     focus. */
   [data-property-map] {
     transition-property: none;
   }

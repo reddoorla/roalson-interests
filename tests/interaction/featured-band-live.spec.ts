@@ -305,11 +305,7 @@ test.describe("keyboard focus", () => {
       });
 
     // Tab goes on into the slide showing NOW, not the one that left — once
-    // it is `visible`. Under the harness's reduced motion app.css's 0.01ms
-    // rule puts the slide's `visibility` on a transition that Chromium
-    // resolves two frames late (measured: `hidden` at +26 and +30ms, `visible`
-    // by +130). The 0.01ms class (#93, #170); two frames is under any
-    // human's keypress. From Next, ALL comes first (2026-10-01).
+    // it is `visible`, which is the change Tab depends on. From Next, ALL comes first (2026-10-01).
     await expect(page.locator(`${SLIDES}:not([inert])`)).toHaveCSS("visibility", "visible");
     await page.keyboard.press("Tab");
     await expect(all).toBeFocused();

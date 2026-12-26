@@ -34,10 +34,9 @@ import { HYDRATION_TIMEOUT } from "./hydrated";
 //     so a web font swapping in does not move the line a visitor is reading.
 //     Anchoring off for every load moved it 24-72px on /privacy (round 5).
 //
-// A MANUAL, PRODUCTION-BUILD INSTRUMENT. Neither glide reproduces under
-// `vite dev`, so on the dev server this spec skips itself rather than pass on
-// nothing, and the nightly workflow runs the dev server, so it is not in
-// `test:nightly`. Run it with the gate's preview server:
+// A PRODUCTION-BUILD INSTRUMENT. Neither glide reproduces under `vite dev`, so
+// on the dev server this spec skips itself rather than pass on nothing; the
+// nightly workflow's `preview` job is what runs it. By hand:
 //   REDDOOR_GATE_SERVER=preview pnpm exec playwright test tests/interaction/history-scroll.spec.ts --repeat-each 5
 //
 // `reducedMotion: "no-preference"` is required. The shared Playwright config
