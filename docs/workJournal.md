@@ -14037,4 +14037,4 @@ What a visitor sees: a crisper map while it loads. Lands on `staging`.
 
 **The carousel measured outside Chromium (#32).** On a production build of `/`, with a mouse at 1280 and touch at 390, Pause held the slide past a whole lap in Chromium, WebKit and Firefox and turned into Play with focus on it, with no hydration warning. An arrow press also stopped the clock in all three. That last one is Playwright's WebKit on Linux, which focuses a pressed button; Safari does not, so there the next turn comes a lap later, as #151 accepted.
 
-What a visitor sees: nothing different, except where the browser blocks site data, where a reload, or a Back that loads the page again, now keeps their place. A Back the site handles without a load still lands at the top there. Lands on `staging`.
+What a visitor sees: nothing different, except where the browser blocks site data, where a reload, or a Back that loads the page again, now keeps their place. Two rare cases there land at the top: a Back without a load to a page seen before a reload, as before, and a reload after storage filled up mid-visit, which the old hand-back caught. Lands on `staging`.

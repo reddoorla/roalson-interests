@@ -143,9 +143,10 @@ export function releaseAnchoring(): void {
  * is 14212px tall until it hydrates to 2487px, and WebKit's `pagehide` on Back
  * already sees the entry it is going to, so the wrong one was handed back.
  * That is also why the position is written as each scroll ends and never on the
- * way out: a write in WebKit's `pagehide` would land on the other entry, URL
- * and all. So a quota that runs out after this page loaded is not covered, and
- * neither is a Back that kit handles without a page load.
+ * way out: a write in WebKit's `pagehide` could land on the other entry, URL
+ * and all. Not covered: a reload after a quota that ran out mid-visit, and a
+ * Back without a page load to a page seen before a reload (kit remembers the
+ * others in memory).
  *
  * Returns the listener's remover (for tests).
  */
