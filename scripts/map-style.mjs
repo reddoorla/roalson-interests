@@ -235,6 +235,8 @@ export const RECOLOUR = {
   // upstream drew it, which on the Hill Country sections is most of the frame.
   landcover_wood: { "fill-color": { color: P.wood, alpha: 0.7 } },
   landcover_grass: { "fill-color": P.grass },
+  landcover_wetland: { "fill-color": P.park }, // FLATTENED
+  road_area_pattern: { "fill-color": P.serviceRoad }, // FLATTENED
   park: { "fill-color": P.park, "fill-outline-color": P.parkOutline },
   park_outline: { "line-color": P.parkOutline },
   landuse_pitch: { "fill-color": P.park },
@@ -364,6 +366,15 @@ export const RECOLOUR = {
   airport: label(P.secondary),
 };
 
+/**
+ * Layers upstream fills with a bitmap from its sprite (a green marsh hatch, a
+ * grey paver), which no style file can recolour. We fill them flat instead of
+ * hosting a recoloured sprite: that would be a second binary to keep in step
+ * with upstream, with the highway shields in it (#110). The wetland tint is
+ * the palette's nearest to the hatch's average, rgb(211, 215, 175).
+ */
+export const FLATTENED = new Set(["landcover_wetland", "road_area_pattern"]);
+
 /** Where a paint property is being ADDED rather than retinted. */
 export const HALO_ADDED = new Set([
   "highway-name-major:text-halo-color",
@@ -399,12 +410,6 @@ export const DROP_SOURCES = ["ne2_shaded"];
  * map. Do not "fix" them.
  *
  * `road_one_way_arrow` / `_opposite` are sprite glyphs with no paint at all.
- *
- * `landcover_wetland` (`wetland_bg_11`) and `road_area_pattern`
- * (`pedestrian_polygon`) are FILL PATTERNS, i.e. bitmaps in OpenFreeMap's
- * sprite sheet. Retinting them means hosting our own sprite, which is a
- * different and much larger job than a style file — see the issue linked from
- * the journal entry.
  */
 export const KEEP_AS_IS = [
   "highway-shield-non-us",
@@ -412,8 +417,6 @@ export const KEEP_AS_IS = [
   "road_shield_us",
   "road_one_way_arrow",
   "road_one_way_arrow_opposite",
-  "landcover_wetland",
-  "road_area_pattern",
 ];
 
 // ---------------------------------------------------------------------------
@@ -557,6 +560,19 @@ export function retint(upstream) {
     const table = RECOLOUR[layer.id];
     if (!table) continue;
     layer.paint ??= {};
+    if (FLATTENED.has(layer.id)) {
+      if (!("fill-pattern" in layer.paint)) {
+        problems.push(
+          `${layer.id}: upstream has no fill-pattern to replace; FLATTENED is now a lie`,
+        );
+        continue;
+      }
+      const next = literal(table["fill-color"]);
+      changes.push(`${layer.id}: fill-pattern ${layer.paint["fill-pattern"]} -> ${next}`);
+      delete layer.paint["fill-pattern"];
+      layer.paint["fill-color"] = next;
+      continue;
+    }
     for (const [property, target] of Object.entries(table)) {
       const where = `${layer.id}.${property}`;
       const next = literal(target);

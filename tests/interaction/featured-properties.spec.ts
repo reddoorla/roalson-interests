@@ -966,18 +966,17 @@ test.describe("rotation", () => {
     }
   });
 
-  test("…and where no listing is inside the opening frame, the LIST is the map — axe measures it on both grounds", async ({
+  test("…and where no listing is inside the opening frame, the LIST is the map — axe measures it", async ({
     page,
   }) => {
     // The other pre-boot state (#125): `homeFrames` is null, so no picture is
-    // drawn and the links are what a sighted visitor reads — on the band's
-    // #3d0707 as on a section's sand. /dev/home could not reach it (every
-    // featured listing was inside MAP_HOME), so /dev/a11y-fixtures draws one
-    // box per ground with `engine="off"`: nothing to race at all. (The band
-    // itself has drawn no map since 2026-10-09; the component's garnet ground
-    // is still the fixture's.)
+    // drawn and the links are what a sighted visitor reads, on a section's
+    // sand. /dev/home could not reach it (every featured listing was inside
+    // MAP_HOME), so /dev/a11y-fixtures draws one box with `engine="off"`:
+    // nothing to race at all. (The homepage band has drawn no map since
+    // 2026-10-09; the sand ground is the only one a map is drawn on.)
     await page.goto("/dev/a11y-fixtures");
-    for (const tone of ["garnet", "cream"]) {
+    for (const tone of ["garnet"]) {
       const selector = `[data-property-map]:has([aria-label="Beyond the opening frame, ${tone} listings"])`;
       const map = page.locator(selector);
       await expect(map).toHaveCount(1);
