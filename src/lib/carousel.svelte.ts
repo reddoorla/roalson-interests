@@ -199,11 +199,9 @@ export function createCarousel(options: CarouselOptions) {
    * turned at all (slide 0 arrived without being asked for).
    *
    * It is here because this is the only place that knows. A consumer watching
-   * `index` sees the same number change either way, and at least one of them
-   * needs the difference: the homepage band's map suspends its camera when the
-   * visitor drives it and lifts the suspension when the visitor asks to be
-   * somewhere else — and the band's own clock is not a visitor. See PropertyMap's
-   * `activeBy`.
+   * `index` sees the same number change either way, and a consumer that treats
+   * a visitor's turn as a request needs the difference: the clock's turns are
+   * not requests.
    *
    * It says who made the LAST turn, not whether one is happening now, so a
    * consumer reads it alongside `index` in the same flush and never on its own.
@@ -224,8 +222,7 @@ export function createCarousel(options: CarouselOptions) {
    * consumer reads whoever made the last real turn — and if that was the
    * visitor, the page's own re-clamp is reported as a visitor's move. That is
    * the defect #126's MAJOR 2 fixed, on the one path its fix did not cover:
-   * `PropertyMap` lifts a camera suspension the visitor set, with no user
-   * action.
+   * a consumer that acts on a visitor's turn would act on a move nobody made.
    *
    * A DERIVED RATHER THAN AN EFFECT, which is the cheaper of the two shapes
    * the issue offered and also the truer one. An effect comparing `index` to

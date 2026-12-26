@@ -34,7 +34,6 @@
 // only way the pin count can be true. See `clusterPoints`.
 import { asLink, isFilled } from "@prismicio/client";
 
-import type { FeaturedSlide } from "$lib/featured-properties";
 import { MAP_HOME as HOME, type HomeFrame } from "$lib/map-home";
 import { linkResolver } from "$lib/prismicio";
 import { mapsUrl } from "$lib/property";
@@ -110,26 +109,6 @@ export function sectionPoints(properties: readonly PropertyDocument[]): MapPoint
       lng: loc.longitude,
       href: asLink(property, { linkResolver }) ?? null,
       mapsUrl: search,
-      directionsUrl: directionsUrl(loc.latitude, loc.longitude),
-    });
-  }
-  return points;
-}
-
-/** The same, for the homepage band — whose slides are a content relationship's
- *  embedded fields, never a whole document (see $lib/featured-properties). */
-export function slidePoints(slides: readonly FeaturedSlide[]): MapPoint[] {
-  const points: MapPoint[] = [];
-  for (const slide of slides) {
-    const loc = slide.location;
-    if (!loc || typeof loc.latitude !== "number" || typeof loc.longitude !== "number") continue;
-    points.push({
-      id: slide.id,
-      title: slide.title,
-      lat: loc.latitude,
-      lng: loc.longitude,
-      href: slide.href,
-      mapsUrl: `https://www.google.com/maps/search/?api=1&query=${loc.latitude},${loc.longitude}`,
       directionsUrl: directionsUrl(loc.latitude, loc.longitude),
     });
   }
@@ -707,8 +686,8 @@ export interface CameraState {
    * ALONG. `home` made the fixed frame what "nothing is active" resolves to,
    * so a map with no active listing stays where its picture is. It said
    * nothing about a map that HAS one: `active` is non-null at boot on the
-   * homepage band (slide 0 from the start) and on `/properties` above `lg`
-   * whenever the visitor arrives already scrolled, and there the first frame
+   * homepage band while it had a map (slide 0 from the start), and on
+   * `/properties` above `lg` whenever the visitor arrives already scrolled, and there the first frame
    * after `load` answered `fly` — a 500ms flight that begins INSIDE the 300ms
    * cross-fade. Measured on a production build with `reducedMotion:
    * "no-preference"`, sampling every animation frame on which both sets of

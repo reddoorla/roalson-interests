@@ -30,7 +30,6 @@ import {
   projectX,
   projectY,
   sectionPoints,
-  slidePoints,
   unprojectLat,
   unprojectLng,
   WHEEL_QUIET_MS,
@@ -182,33 +181,6 @@ describe("the pins a section carries", () => {
       "https://www.google.com/maps/dir/?api=1&destination=29.6773878,-98.638346",
     );
     expect(p!.href).toBe("/properties/25331-ih-10-west");
-  });
-
-  it("takes the homepage band's pins off the slides, not off documents", () => {
-    const points = slidePoints([
-      {
-        id: "one",
-        href: "/properties/one",
-        title: "One",
-        sizeLabel: "",
-        image: {} as never,
-        highlights: [],
-        location: { latitude: 29.4253747, longitude: -98.4939913 },
-      },
-      // A slide whose listing has no pin: it keeps its photo and its place in
-      // the carousel; the map simply has one fewer marker.
-      {
-        id: "two",
-        href: null,
-        title: "Two",
-        sizeLabel: "",
-        image: {} as never,
-        highlights: [],
-        location: null,
-      },
-    ]);
-    expect(points.map((p) => p.id)).toEqual(["one"]);
-    expect(points[0]!.directionsUrl).toContain("destination=29.4253747,-98.4939913");
   });
 });
 
