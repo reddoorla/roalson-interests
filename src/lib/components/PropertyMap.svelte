@@ -2224,6 +2224,10 @@
     background-color: var(--map-home-ground);
     background-repeat: no-repeat;
     background-position: center center;
+    /* On whole pixels. Centred in a box of the other parity the picture sits
+       half a pixel off and the browser resamples all of it, which cost a
+       phone a third of its sharpness (#141). */
+    background-position: round(down, 50%, 1px) round(down, 50%, 1px);
   }
   @container (0px < height < 300px) {
     [data-map-home-frame="compact"] {

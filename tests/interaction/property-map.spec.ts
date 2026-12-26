@@ -1,7 +1,11 @@
+import { join } from "node:path";
+
 import { expect, test, type Browser, type Page, type Route } from "@playwright/test";
+import sharp from "sharp";
 
 import { cameraAtRest, cameraProbeInstalled, watchCamera } from "./camera-probe";
 import { hydrated } from "./hydrated";
+import { scrollMapToBoot } from "./map-boot";
 import { GARNET, SAND } from "./palette";
 
 // THE PER-SECTION MAP (#13), in the only place its promises can be checked.
@@ -19,10 +23,8 @@ import { GARNET, SAND } from "./palette";
 //  3. THE EXPAND AFFORDANCE. Drawn at 390 and on neither 1440 map, painted
 //     20.884 x 20.880 exactly 10.0 from the map's right and bottom edges,
 //     inside a 44 x 44 target (WCAG 2.5.8).
-//  4. THE LAZINESS. 426 KB of engine must not be in the first-paint path.
-//     Measured as resource timings, before and after the box comes on screen —
-//     on the homepage band, the one map that started below the fold, so that
-//     case went with the band's map on 2026-10-09 and nothing measures this now.
+//  4. THE LAZINESS. 426 KB of engine must not be in the first-paint path, and
+//     a map whose tab is not showing asks for nothing (#284).
 //  5. THE ATTRIBUTION. OpenStreetMap data is ODbL; the comp has none anywhere
 //     and this deliberately departs from it. The evidence is the string on the
 //     page, never "no error appeared".
@@ -1882,4 +1884,191 @@ test.describe("the pin sheet", () => {
       await context.close();
     }
   });
+});
+
+// The engine is found by what is IN it: a production build's chunk names are
+// hashes. This class name is maplibre's own and nothing else's.
+const ENGINE = "maplibregl-cooperative-gesture-screen";
+
+test("the engine is asked for once a map is half on screen, and a hidden tab's map never boots", async ({
+  browser,
+}) => {
+  // Short enough that less than half of the first map is above the fold.
+  const { context, page } = await at(browser, 390, 480);
+  try {
+    let engine = 0;
+    page.on("response", async (response) => {
+      if (response.request().resourceType() !== "script") return;
+      if ((await response.text().catch(() => "")).includes(ENGINE)) engine++;
+    });
+    await page.goto(LIVE_PROPERTIES, { waitUntil: "networkidle" });
+    await hydrated(page);
+    const first = page.locator(MAP).first();
+    expect(
+      await page.evaluate(() => performance.getEntriesByName("first-contentful-paint").length),
+      "premise: the page has painted",
+    ).toBe(1);
+    expect(engine, "the engine came before anyone could see a map").toBe(0);
+
+    expect(await scrollMapToBoot(first), "premise: it was not half on screen").toBeGreaterThan(0);
+    await drawn(page);
+    expect(engine, "premise: the engine is told apart from the site's own script").toBeGreaterThan(
+      0,
+    );
+
+    const maps = await page.locator(MAP).count();
+    expect(maps, "premise: the other tabs' maps are in the page").toBeGreaterThan(1);
+    const canvases = page.locator(`${MAP} canvas.maplibregl-canvas`);
+    await expect(canvases, "only the map on show has booted").toHaveCount(1);
+
+    const land = page.locator('[data-view-tab="land"]');
+    await land.scrollIntoViewIfNeeded();
+    await land.click();
+    const landMap = page.locator(`section[aria-labelledby="listing-land"] ${MAP}`);
+    await scrollMapToBoot(landMap);
+    await expect(landMap).toHaveAttribute("data-map-ready", "", { timeout: 25_000 });
+    await expect(canvases, "and now Land's, on its own ask").toHaveCount(2);
+  } finally {
+    await context.close();
+  }
+});
+
+// Five seconds ON SCREEN (#215): away at two, back at ten, three still to go.
+test("Properties at 390: the credit's window stops while the map is scrolled away", async ({
+  browser,
+}) => {
+  test.setTimeout(60_000);
+  const { context, page } = await at(browser, 390, 844);
+  try {
+    await watchCredit(page);
+    await page.goto(LIVE_PROPERTIES);
+    await hydrated(page);
+    await page.locator(MAP).first().scrollIntoViewIfNeeded();
+    await drawn(page);
+    const { ready } = await creditTimes(page);
+    const until = (ms: number) =>
+      page.waitForFunction(([r, t]) => performance.now() - r > t, [ready!, ms] as const, {
+        timeout: ms + 10_000,
+      });
+    const home = await page.evaluate(() => scrollY);
+    await until(2_000);
+    await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+    await until(10_000);
+    expect((await creditTimes(page)).collapsed, "it closed while nobody could see it").toBe(
+      undefined,
+    );
+    const back = await page.evaluate((y) => {
+      scrollTo({ top: y, behavior: "instant" });
+      return performance.now();
+    }, home);
+    await expect
+      .poll(async () => (await creditTimes(page)).collapsed, { timeout: 10_000 })
+      .toBeDefined();
+    const open = (await creditTimes(page)).collapsed! - back;
+    expect(open, "open for what was left of the five seconds").toBeGreaterThan(2_000);
+    expect(open).toBeLessThan(4_000);
+  } finally {
+    await context.close();
+  }
+});
+
+// The live pins are up as soon as the map is ready, and the picture's credit
+// stays until the canvas has faded in (#222). A pin is laid on its link here,
+// and the fade held open, because where a pin falls is the CMS's to decide.
+test("a pin under the picture's credit does not cover it during the fade", async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: "no-preference",
+  });
+  const page = await context.newPage();
+  try {
+    await page.addInitScript(() => {
+      const seen: (string | null)[] = [];
+      (window as unknown as { __over: typeof seen }).__over = seen;
+      const frame = () => {
+        const link = document.querySelector("[data-map-home-credit] a");
+        const pin = document.querySelector<HTMLElement>("[data-map-pin]");
+        if (link && pin) {
+          const to = link.getBoundingClientRect();
+          pin.style.translate = "";
+          const from = pin.getBoundingClientRect();
+          const [x, y] = [to.left + to.width / 2, to.top + to.height / 2];
+          pin.style.translate = `${x - from.left - from.width / 2}px ${y - from.top - from.height / 2}px`;
+          const on = pin.getBoundingClientRect();
+          if (to.width > 0 && on.left < x && on.right > x && on.top < y && on.bottom > y)
+            seen.push(link.contains(document.elementFromPoint(x, y)) ? "credit" : "pin");
+        }
+        requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
+    await page.goto(PROPERTIES);
+    await hydrated(page);
+    await page.locator(MAP).first().scrollIntoViewIfNeeded();
+    await drawn(page);
+    await expect(page.locator("[data-map-home-credit]").first()).toBeHidden();
+    const over = await page.evaluate(() => (window as unknown as { __over: string[] }).__over);
+    expect(over.length, "premise: frames with a pin on the credit").toBeGreaterThan(2);
+    expect(new Set(over)).toEqual(new Set(["credit"]));
+  } finally {
+    await context.close();
+  }
+});
+
+// Centred at half a pixel, the browser resamples the whole picture (#141). So
+// what is on the page is compared with the file, cut at the whole pixel.
+test("the picture is drawn on whole pixels, not blurred between two", async ({ browser }) => {
+  // 335 and 709.8 wide: neither shares a parity with its 1024 or 1088 picture.
+  for (const [width, height] of [
+    [390, 844],
+    [1280, 900],
+  ]) {
+    const context = await browser.newContext({
+      viewport: { width, height },
+      javaScriptEnabled: false,
+    });
+    const page = await context.newPage();
+    try {
+      await page.goto(LIVE_PROPERTIES, { waitUntil: "networkidle" });
+      const frame = page.locator("[data-map-home-frame]:visible").first();
+      await frame.scrollIntoViewIfNeeded();
+      const drawn = await frame.evaluate((el) => {
+        for (const other of document.querySelectorAll<HTMLElement>("body *")) {
+          if (!other.contains(el)) other.style.visibility = "hidden";
+        }
+        const box = el.getBoundingClientRect();
+        return {
+          file: /([\w-]+\.webp)/.exec(getComputedStyle(el).backgroundImage)![1],
+          box: { width: box.width, height: box.height },
+        };
+      });
+      const file = join(import.meta.dirname, "../../static", drawn.file);
+      const raster = await sharp(file).metadata();
+      const from = (whole: number, box: number) => Math.ceil((whole - box) / 2);
+      // Inside the edges, which a fractional box shares with the page's ground.
+      const cut = {
+        left: from(raster.width, drawn.box.width) + 2,
+        top: from(raster.height, drawn.box.height) + 2,
+        width: Math.floor(drawn.box.width) - 4,
+        height: Math.floor(drawn.box.height) - 4,
+      };
+      const at = (await frame.boundingBox())!;
+      const painted = await page.screenshot({
+        clip: {
+          x: Math.round(at.x) + 2,
+          y: Math.round(at.y) + 2,
+          width: cut.width,
+          height: cut.height,
+        },
+      });
+      const grey = (image: sharp.Sharp) => image.greyscale().raw().toBuffer();
+      const [page_, file_] = [await grey(sharp(painted)), await grey(sharp(file).extract(cut))];
+      expect(page_.length, "premise: the same cut of both").toBe(file_.length);
+      let off = 0;
+      for (let i = 0; i < page_.length; i++) off += Math.abs(page_[i] - file_[i]);
+      expect(off / page_.length, `at ${width}: grey levels off the file`).toBeLessThan(1);
+    } finally {
+      await context.close();
+    }
+  }
 });
