@@ -68,9 +68,6 @@
   } as unknown as ImageField;
   const runImport = { img: { src: photo, w: 1600, h: 1010 }, sources: {} };
 
-  /** The two grounds a map is drawn on, for the list-state fixtures (#125). */
-  const BEYOND_HOME_TONES = ["garnet", "cream"] as const;
-
   const items = [
     {
       label: "What is this page?",
@@ -467,16 +464,16 @@
        target and its contrast (+ and − need a drawn map, so they are not
        here). NOT the links' contrast, which this comment claimed until
        2026-09-28: since #122 both boxes draw the picture of MAP_HOME, the list
-       under it is `sr-only`, and axe measures no contrast on it. The two
-       boxes after these two draw the list, for that reason (#125). The pins, the
+       under it is `sr-only`, and axe measures no contrast on it. The box
+       after these two draws the list, for that reason (#125). The pins, the
        sheet, the focused chip and the attribution are measured in a real
        browser by tests/interaction/property-map.spec.ts instead, and the
        geometry could not be measured here anyway (`max-w-3xl` squeezes every band in
        this column, #87).
 
        IT IS NOT THE ONLY THING KEEPING THE GATE OFF THE NETWORK, and the
-       difference is worth writing down. PropertyListing and the two featured
-       bands below mount FOUR more maps, none of which takes this prop.
+       difference is worth writing down. PropertyListing and the featured
+       bands below mount more maps, none of which takes this prop.
        Measured on 2026-09-22, loading this page under the gate's own
        reduced-motion emulation and waiting 8s without scrolling: **6 maps in
        the DOM, 0 booted, 0 requests to openfreemap or maplibre**, every one of
@@ -509,25 +506,21 @@
   <!-- The LIST's own state (#125): a section with no listing inside MAP_HOME
        draws no picture, so its links are what a sighted visitor reads until
        the engine lands, and for good without WebGL. One point in Houston, well
-       outside both frames, on each ground a map is drawn on: the Properties
-       sections' sand and the homepage band's #3d0707. -->
-  {#each BEYOND_HOME_TONES as tone (tone)}
-    <PropertyMap
-      points={sectionPoints([
-        propertyFixture(
-          {
-            title: "A listing beyond the opening frame",
-            location: { latitude: 29.7604, longitude: -95.3698 },
-          },
-          { id: `fixture-beyond-home-${tone}`, uid: `beyond-home-${tone}` },
-        ),
-      ])}
-      label="Beyond the opening frame, {tone}"
-      engine="off"
-      {tone}
-      class="h-50"
-    />
-  {/each}
+       outside both frames, on the Properties sections' sand. -->
+  <PropertyMap
+    points={sectionPoints([
+      propertyFixture(
+        {
+          title: "A listing beyond the opening frame",
+          location: { latitude: 29.7604, longitude: -95.3698 },
+        },
+        { id: "fixture-beyond-home-garnet", uid: "beyond-home-garnet" },
+      ),
+    ])}
+    label="Beyond the opening frame, garnet"
+    engine="off"
+    class="h-50"
+  />
 
   <PageMasthead title="Our Properties" image={PROPERTIES_MASTHEAD_FIXTURE} preload={false} />
   <PageMasthead title="Our Properties, no photo" preload={false} />

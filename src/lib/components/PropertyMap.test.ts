@@ -541,7 +541,7 @@ describe("when the engine is asked for", () => {
 
   // #154. What this can see is that maplibre was ASKED — the keyboard's
   // Shift+arrows and the two-finger twist — while both handlers stay enabled
-  // (the lock's set is unchanged). property-map.spec.ts turns a real map.
+  // property-map.spec.ts turns a real map.
   it("asks maplibre to disable keyboard and touch rotation, leaving both handlers on", async () => {
     stubIntersecting();
     render(PropertyMap, { props: { points, label: "Land" } });
@@ -1413,28 +1413,15 @@ describe("the camera the page drives", () => {
   // go the moment the page asks for a different listing, every time", step 2),
   // against a real MapLibre map and a real mouse drag.
 
-  // WHO ASKED (#118 review, MAJOR 2). The suspension ends when the VISITOR
-  // asks for a different listing, and on the homepage band the index moves on
-  // an 8000ms clock (`DWELL`) with nobody touching anything. `active` alone cannot tell
-  // those apart, so the caller says.
-  it("does not end a suspension for a change the page made on its own", async () => {
-    const { view, record } = await booted({ active: "b", activeBy: "auto" });
+  // A SUSPENSION ENDS WHEN THE VISITOR ASKS FOR A DIFFERENT LISTING. Every
+  // change of `active` on this component is that ask: on /properties the page
+  // moves `active` only when the visitor does (a card to the centre line, a pin,
+  // the panel), so there is no page-made change for it to ignore.
+  it("ends a suspension when the visitor asks for a different listing", async () => {
+    const { view, record } = await booted({ active: "b" });
     record.handlers.movestart?.({ originalEvent: new Event("pointerdown") });
     await tick();
-    await view.rerender({ points, label: "Land", active: "a", activeBy: "auto" });
-    await tick();
-    // The band advanced. Nobody asked for it, so the visitor's view stands.
-    expect(record.flights).toHaveLength(0);
-  });
-
-  it("ends it for the same change when the visitor is the one who asked", async () => {
-    // The control for the case above, one prop apart — and the reason the two
-    // are written as a pair: an `activeBy` the component simply ignored would
-    // pass the first test and fail this one.
-    const { view, record } = await booted({ active: "b", activeBy: "auto" });
-    record.handlers.movestart?.({ originalEvent: new Event("pointerdown") });
-    await tick();
-    await view.rerender({ points, label: "Land", active: "a", activeBy: "visitor" });
+    await view.rerender({ points, label: "Land", active: "a" });
     await tick();
     expect(record.flights).toHaveLength(1);
   });
@@ -1532,35 +1519,6 @@ describe("the camera the page drives", () => {
   // ONLY thing that can tell the camera a visitor just zoomed, and while the
   // in-page map declined the wheel it could not fire anywhere a camera runs.
   //
-  // WHY THE PAIR BELOW DRIVES `activeBy: "auto"` AND NOT THE PROPERTIES PAGE'S
-  // "visitor". A wheel suspends the camera until THE VISITOR asks for a
-  // different listing (see `drivenAt`), and on /properties the scroll that
-  // crosses to the next card IS the visitor asking — so there the suspension
-  // is over by the time the next flight is decided and the camera flies. What
-  // survives that crossing is the ZOOM, not the suspension, and the cases
-  // after this pair hold that. `"auto"` is the homepage band's clock, which is
-  // where the suspension itself has to HOLD. A first version of this pair used
-  // "visitor" and went red on the component being right.
-  it("counts a wheel over the canvas as the visitor driving the map", async () => {
-    const { view, record } = await booted({ active: "a", activeBy: "auto" });
-    record.canvasContainer.dispatchEvent(new WheelEvent("wheel", { cancelable: true }));
-    await tick();
-    const before = record.flights.length;
-    await view.rerender({ points, label: "Land", active: "b", activeBy: "auto" });
-    await tick();
-    expect(record.flights.length, "the clock does not move a map the visitor zoomed").toBe(before);
-  });
-
-  it("and without the wheel the same turn flies — the control for the case above", async () => {
-    // Positive evidence that the pair above measures the WHEEL and not a
-    // component that never flies for `activeBy: "auto"` at all.
-    const { view, record } = await booted({ active: "a", activeBy: "auto" });
-    const before = record.flights.length;
-    await view.rerender({ points, label: "Land", active: "b", activeBy: "auto" });
-    await tick();
-    expect(record.flights.length, "nothing is suspended, so the camera moves").toBe(before + 1);
-  });
-
   // THE VISITOR'S ZOOM SURVIVES THE CROSSING (the brief's requirement 2, and
   // the half of the reversal that is not about the wheel at all). Measured on
   // a production build before `chosenZoom` existed: the wheel took the land
@@ -1650,18 +1608,6 @@ describe("the camera the page drives", () => {
     expect(late.defaultPrevented, "once drawn, a wheel over the map is the map's").toBe(true);
     expect(reached, "and it reaches the container maplibre listens on").toBe(1);
 
-    // And only while maplibre would take it: with scroll-zoom off the tiles
-    // hand the wheel back to the page, so a marker must too.
-    record.scrollZoom.disable();
-    const off = new WheelEvent("wheel", {
-      deltaY: 120,
-      clientX: 100,
-      bubbles: true,
-      cancelable: true,
-    });
-    root.dispatchEvent(off);
-    expect(off.defaultPrevented, "scroll-zoom off: the page keeps its scroll").toBe(false);
-    expect(reached, "and nothing is sent to a map that would ignore it").toBe(1);
     view.unmount();
   });
 

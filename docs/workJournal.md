@@ -13984,3 +13984,17 @@ The promotion to `main` (#436) went red on CodeQL: "Incomplete string escaping o
 The alert arrived at the promotion because CodeQL does not run on PRs into `staging`, so nothing before that point had scanned the line. It is not a required check on `main`, and the promotion could have merged red; the operator chose to fix the line first. Whether CodeQL should also scan PRs into `staging` was not decided here.
 
 What a visitor sees: nothing different. Lands on `staging`.
+
+## 2026-12-26 — PropertyMap drops the API only the homepage band's map used (#285, `claude/issue-cleanup-map-api`)
+
+The one production caller, `PropertyListing.svelte`, passes `points`, `label`, `active`, `follow` and `onselect`, and none of `interactive`, `activeBy`, `onengage` or `tone`. With the homepage band's map gone (#283) those four had no production path left, so they came out, with the code only they reached: the lock (its effect, the pins' `disabled`, `data-map-locked`, the `pointer-events-none` branch), `onengage` in the zoom and expand handlers, the `"auto"` branch of the suspension rule, `MAP_TONES` (the box is always sand with garnet text, written into its class list), and the scroll-zoom checks that were false only under the lock. The suspension rule is now "any change of `active` is the visitor's ask", which is what /properties already does, so nothing it does changes.
+
+`slidePoints` and its test left `property-map.ts`; the cream-ground mount left the a11y fixture; and `featured-properties.spec.ts` checks the garnet ground only, since no map draws cream any more. `PropertyMap.svelte` went from 2794 to 2548 lines. The unit suites lost fourteen cases that could only run with the lock, the `"auto"` turn or `onengage`, and one wheel case lost its scroll-zoom-off step, which only the lock could reach. Two were rewritten without the prop rather than deleted: the boot-time surface (focusable, named, grabbable, pins pressable), and a visitor's ask ending a suspension.
+
+Not removed, and it is the open question: a pin press with no `onselect` opens the detail sheet. No production caller omits `onselect`, so the sheet is now reached only by tests and the fixture. The plan kept it, and it is the next thing to decide.
+
+A correction to the plan's mutation (a), "drop the boot-time call that turns the handlers on": the handlers were never turned on by that call. The old `applyInteractive(true)` looped over a `navigation` list that had just been filtered to the enabled handlers, so the loop changed nothing and is gone. The handlers are on from maplibre's constructor options. What the boot call sets is the canvas's focus, name and grab cursor, and dropping it turns two unit cases red. The other two mutations (the canvas name, and a pin made `disabled`) each turn red too.
+
+Not run: the Playwright specs, the browser checks and the build, which the plan leaves out. The a11y fixture's garnet mount and the featured spec's list check are the two places a browser run would show a change.
+
+What a visitor sees: nothing different on /properties. The homepage band draws no map, so nothing there changes either.
