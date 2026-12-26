@@ -2037,7 +2037,7 @@ test("the picture is centred for a browser without round()", async ({ page }) =>
       .filter(Boolean),
   );
   expect(plain.length, "a rule outside @supports places the picture").toBeGreaterThan(0);
-  for (const position of plain) expect(position).not.toContain("round");
+  for (const position of plain) expect(position).toMatch(/^(center|50%)( (center|50%))?$/);
 });
 
 // Centred at half a pixel, the browser resamples the whole picture (#141). So

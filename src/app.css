@@ -110,6 +110,13 @@
      nothing at all (#183). animateIn reads this one with var(). */
   --ease-fast-slow: cubic-bezier(0.5, 0, 0, 1);
 
+  /* Motion CSS runs by. A number JavaScript has to read is in
+     src/lib/motion.ts; the dissolve is in both, held equal by
+     motion.test.ts. Use as `duration-(--motion-dissolve)`. */
+  --motion-dissolve: 500ms;
+  --motion-line-out: 150ms;
+  --motion-stagger-step: 60ms;
+
   --height-screen-75: 75vh;
   --height-screen-50: 50vh;
   --height-screen-25: 25vh;
@@ -576,6 +583,26 @@ html:not([data-hydrated]) a:has(> [data-nav-wordmark="gated"]) {
 
 .progressive-img.progressive-img--loaded {
   filter: blur(0);
+}
+
+/* Words handed over inside one dissolve. Put `--n`, the number of lines, on
+   their parent and `--i`, from 0, on each line. The old words go together over
+   `--motion-line-out`; the new ones follow a step apart, and each fades for
+   whatever the dissolve has left, so the LAST LANDS ON IT, as long as something
+   is left: up to six lines with these tokens. The property list is Tailwind's
+   `transition`, which knows that a `translate-y-*` moves `translate` and not
+   `transform`. */
+@utility stagger-in {
+  @apply transition;
+  transition-duration: calc(
+    var(--motion-dissolve) - var(--motion-line-out) - (var(--n) - 1) * var(--motion-stagger-step)
+  );
+  transition-delay: calc(var(--motion-line-out) + var(--i) * var(--motion-stagger-step));
+}
+
+@utility stagger-out {
+  @apply transition;
+  transition-duration: var(--motion-line-out);
 }
 
 @media (prefers-reduced-motion: reduce) {
