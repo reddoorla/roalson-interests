@@ -18,6 +18,8 @@
      *  absolute URL, or a root-relative static asset (/og-default.png). */
     image?: string;
     imageAlt?: string;
+    /** Which part of a Prismic image the card keeps (imgix `crop`). */
+    imageCrop?: string;
     /** The live page URL (page.url). Canonical + og:url are derived from it
      *  with the query string and /preview segment stripped. */
     url: Pick<URL, "origin" | "pathname"> | string;
@@ -26,6 +28,8 @@
     siteName?: string;
     locale?: string;
     noindex?: boolean;
+    /** false on an error page: there is no page at this URL to point to. */
+    canonical?: boolean;
     /** Structured data object(s); serialized safely into JSON-LD scripts. */
     jsonLd?: object | object[];
   }
@@ -35,17 +39,19 @@
     description = DEFAULT_DESCRIPTION,
     image,
     imageAlt,
+    imageCrop,
     url,
     type = "website",
     siteName = SITE_NAME,
     locale = SITE_LOCALE,
     noindex = false,
+    canonical: hasCanonical = true,
     jsonLd,
   }: Props = $props();
 
   const canonical = $derived(canonicalUrl(url));
   const origin = $derived(siteOrigin(url));
-  const og = $derived(resolveOgImage(image, origin));
+  const og = $derived(resolveOgImage(image, origin, imageCrop));
   const jsonLdNodes = $derived(jsonLd == null ? [] : Array.isArray(jsonLd) ? jsonLd : [jsonLd]);
 </script>
 
@@ -54,7 +60,9 @@
   {#if description}
     <meta name="description" content={description} />
   {/if}
-  <link rel="canonical" href={canonical} />
+  {#if hasCanonical}
+    <link rel="canonical" href={canonical} />
+  {/if}
   {#if noindex}
     <meta name="robots" content="noindex" />
   {/if}
@@ -62,7 +70,9 @@
   <meta property="og:type" content={type} />
   <meta property="og:site_name" content={siteName} />
   <meta property="og:locale" content={locale} />
-  <meta property="og:url" content={canonical} />
+  {#if hasCanonical}
+    <meta property="og:url" content={canonical} />
+  {/if}
   <meta property="og:title" content={title} />
   {#if description}
     <meta property="og:description" content={description} />

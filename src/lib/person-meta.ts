@@ -1,6 +1,6 @@
 import type { PersonDocument } from "../../prismicio-types";
 import { emailHref, isPlaceholderBio, personDisplayName, phoneHref } from "$lib/person";
-import { SITE_NAME, canonicalUrl } from "$lib/seo";
+import { PORTRAIT_CROP, SITE_NAME, canonicalUrl } from "$lib/seo";
 import { imgix } from "$lib/utils/image";
 
 /** schema.org `Person` for a profile page. Only filled values are emitted. */
@@ -30,12 +30,14 @@ export function personMeta(person: PersonDocument, url: URL) {
   const description =
     d.meta_description?.trim() ||
     `${personDisplayName(person)}${role ? `, ${role}` : ""} at ${SITE_NAME} — San Antonio commercial real estate.`;
-  const image = d.meta_image?.url ? d.meta_image : d.photo;
+  const hasOwnCard = Boolean(d.meta_image?.url);
+  const image = hasOwnCard ? d.meta_image : d.photo;
   return {
     title: personDisplayName(person),
     meta_title: d.meta_title,
     meta_description: description,
     meta_image: image?.url ?? undefined,
+    meta_image_crop: hasOwnCard ? undefined : PORTRAIT_CROP,
     meta_image_alt: image?.alt ?? undefined,
     noindex: isPlaceholderBio(person),
     jsonLd: personJsonLd(person, canonicalUrl(url)),

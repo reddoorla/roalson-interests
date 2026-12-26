@@ -13,6 +13,7 @@
     isNoindexPage,
     NOINDEX_ENFORCED,
   } from "$lib/seo";
+  import { errorLabel } from "$lib/error-label";
   import TransitionOverlay from "$lib/components/TransitionOverlay.svelte";
   import Nav from "$lib/components/Nav.svelte";
   import Footer from "$lib/components/Footer.svelte";
@@ -32,6 +33,12 @@
   // literal one out of the head as this component's own stylesheet — see
   // $lib/canvas-top, which also owns the reason it is safe to {@html}.
   const canvasStyleTag = $derived(canvasTopStyleTag(page.data.canvasTop));
+
+  // What <Seo> describes. An error page is none of the page it replaced, whose
+  // data kit leaves in place when that page broke while rendering.
+  const head: typeof page.data = $derived(
+    page.error ? { title: errorLabel(page.status) } : page.data,
+  );
 
   // Site chrome from src/lib/site-config.json. A route speaks to it through
   // page data: `navOver` (what the bar sits on), `navWordmark` (whether the
@@ -62,15 +69,18 @@
 
 <!-- Single head source for the whole app. Static routes feed their title
      (and optional description/image) through `page.data`; per-page <svelte:head>
-     title overrides would desync og:title, so pages set data, not tags. -->
+     title overrides would desync og:title, so pages set data, not tags. The
+     error page is the one exception: +error.svelte says why. -->
 <Seo
-  title={composeTitle(page.data.meta_title || page.data.title)}
-  description={page.data.meta_description}
-  image={page.data.meta_image || DEFAULT_OG_IMAGE || undefined}
-  imageAlt={page.data.meta_image_alt ?? (page.data.meta_image ? undefined : DEFAULT_OG_IMAGE_ALT)}
+  title={composeTitle(head.meta_title || head.title)}
+  description={head.meta_description}
+  image={head.meta_image || DEFAULT_OG_IMAGE || undefined}
+  imageAlt={head.meta_image_alt ?? (head.meta_image ? undefined : DEFAULT_OG_IMAGE_ALT)}
+  imageCrop={head.meta_image_crop}
   url={page.url}
-  noindex={NOINDEX_ENFORCED && isNoindexPage(page.url.pathname, page.data.noindex)}
-  jsonLd={page.data.jsonLd}
+  canonical={!page.error}
+  noindex={!page.error && NOINDEX_ENFORCED && isNoindexPage(page.url.pathname, head.noindex)}
+  jsonLd={head.jsonLd}
 />
 <a
   href="#main-content"
