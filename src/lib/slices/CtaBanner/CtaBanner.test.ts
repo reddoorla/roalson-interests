@@ -81,7 +81,7 @@ const NOT_A_COLOUR: Record<string, RegExp> = {
   text: /^(xs|sm|base|lg|xl|\dxl|left|center|right|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip|\[\d[^\]]*\])$/,
 };
 
-/** The colour token on an element's own class list (`bg-dark`, `bg-stone-900`,
+/** The colour token on an element's own class list (`bg-dark`, a palette name,
  *  `bg-[#0b1d3a]`), or undefined when it carries none. */
 const ownToken = (el: Element, prefix: string): string | undefined => {
   for (const c of (el.getAttribute("class") ?? "").split(/\s+/)) {
