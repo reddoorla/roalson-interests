@@ -588,8 +588,8 @@ html:not([data-hydrated]) a:has(> [data-nav-wordmark="gated"]) {
 /* Words handed over inside one dissolve. Put `--n`, the number of lines, on
    their parent and `--i`, from 0, on each line. The old words go together over
    `--motion-line-out`; the new ones follow a step apart, and each fades for
-   whatever the dissolve has left, so the LAST LANDS ON IT for any `--n` and
-   any token. The property list is Tailwind's `transition`, which knows that a
+   whatever the dissolve has left, so the LAST LANDS ON IT, as long as
+   something is left: up to six lines with these tokens. The property list is Tailwind's `transition`, which knows that a
    `translate-y-*` moves `translate` and not `transform`. */
 @utility stagger-in {
   @apply transition;

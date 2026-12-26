@@ -174,19 +174,8 @@ describe("keepScrollWhereKitCannot", () => {
     remove = keepScrollWhereKitCannot();
     scrolledTo(900);
     vi.advanceTimersByTime(1000);
-    sessionStorage.setItem(
-      "sveltekit:history-info",
-      JSON.stringify({ [INDEX]: { scroll: { x: 0, y: 900 } } }),
-    );
     window.dispatchEvent(new Event("pagehide"));
     expect(history.state).toEqual(metadata);
-  });
-
-  it("carries it on the way out when the quota ran out after the page loaded", () => {
-    remove = keepScrollWhereKitCannot();
-    scrolledTo(900);
-    window.dispatchEvent(new Event("pagehide"));
-    expect(carried()).toEqual({ x: 0, y: 900 });
   });
 
   it("puts a carried position back, with anchoring held for it", () => {

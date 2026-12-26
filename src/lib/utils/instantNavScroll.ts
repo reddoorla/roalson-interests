@@ -142,10 +142,12 @@ export function releaseAnchoring(): void {
  * #310: Chromium landed the foot of /properties 112px short, because the page
  * is 14212px tall until it hydrates to 2487px, and WebKit's `pagehide` on Back
  * already sees the entry it is going to, so the wrong one was handed back.
- * That is also why the position is written as each scroll ends, not on the way
- * out. `pagehide` covers only a quota that ran out after this page loaded.
+ * That is also why the position is written as each scroll ends and never on the
+ * way out: a write in WebKit's `pagehide` would land on the other entry, URL
+ * and all. So a quota that runs out after this page loaded is not covered, and
+ * neither is a Back that kit handles without a page load.
  *
- * Returns the listeners' remover (for tests).
+ * Returns the listener's remover (for tests).
  */
 export function keepScrollWhereKitCannot(): () => void {
   const carried = carriedPosition();
@@ -159,15 +161,9 @@ export function keepScrollWhereKitCannot(): () => void {
     clearTimeout(settled);
     settled = setTimeout(carry, 150);
   };
-  const onPageHide = () => {
-    if (!kitWillRestoreScroll()) carry();
-  };
-  const failing = !storageTakesWrites();
-  if (failing) addEventListener("scroll", onScroll, { passive: true });
-  else addEventListener("pagehide", onPageHide);
+  if (!storageTakesWrites()) addEventListener("scroll", onScroll, { passive: true });
   return () => {
     clearTimeout(settled);
     removeEventListener("scroll", onScroll);
-    removeEventListener("pagehide", onPageHide);
   };
 }
