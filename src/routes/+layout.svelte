@@ -34,6 +34,12 @@
   // $lib/canvas-top, which also owns the reason it is safe to {@html}.
   const canvasStyleTag = $derived(canvasTopStyleTag(page.data.canvasTop));
 
+  // What <Seo> describes. An error page is none of the page it replaced, whose
+  // data kit leaves in place when that page broke while rendering.
+  const head: typeof page.data = $derived(
+    page.error ? { title: errorLabel(page.status) } : page.data,
+  );
+
   // Site chrome from src/lib/site-config.json. A route speaks to it through
   // page data: `navOver` (what the bar sits on), `navWordmark` (whether the
   // bar's wordmark waits for the hero's cutout to leave — the homepage only)
@@ -63,21 +69,18 @@
 
 <!-- Single head source for the whole app. Static routes feed their title
      (and optional description/image) through `page.data`; per-page <svelte:head>
-     title overrides would desync og:title, so pages set data, not tags. An
-     error page has no data of its own, so it is named here. -->
+     title overrides would desync og:title, so pages set data, not tags. The
+     error page is the one exception: +error.svelte says why. -->
 <Seo
-  title={composeTitle(
-    page.error ? errorLabel(page.status) : page.data.meta_title || page.data.title,
-  )}
-  description={page.data.meta_description}
-  image={page.data.meta_image || DEFAULT_OG_IMAGE || undefined}
-  imageAlt={page.data.meta_image_alt ?? (page.data.meta_image ? undefined : DEFAULT_OG_IMAGE_ALT)}
-  imageCrop={page.data.meta_image_crop}
+  title={composeTitle(head.meta_title || head.title)}
+  description={head.meta_description}
+  image={head.meta_image || DEFAULT_OG_IMAGE || undefined}
+  imageAlt={head.meta_image_alt ?? (head.meta_image ? undefined : DEFAULT_OG_IMAGE_ALT)}
+  imageCrop={head.meta_image_crop}
   url={page.url}
   canonical={!page.error}
-  noindex={Boolean(page.error) ||
-    (NOINDEX_ENFORCED && isNoindexPage(page.url.pathname, page.data.noindex))}
-  jsonLd={page.data.jsonLd}
+  noindex={!page.error && NOINDEX_ENFORCED && isNoindexPage(page.url.pathname, head.noindex)}
+  jsonLd={head.jsonLd}
 />
 <a
   href="#main-content"

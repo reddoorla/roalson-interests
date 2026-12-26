@@ -66,6 +66,8 @@ describe("the head the layout renders", () => {
   const body = createRawSnippet(() => ({ render: () => "<p>page</p>" }));
   const head = () => {
     render(Layout, { data: { isPreviewSession: false } as never, children: body });
+    // Kit renders the error page as the layout's child.
+    if (state.page.error) render(ErrorPage);
     const meta = (key: string) =>
       document.head.querySelector(`meta[name="${key}"], meta[property="${key}"]`);
     return { meta, content: (key: string) => meta(key)?.getAttribute("content") };
@@ -81,6 +83,7 @@ describe("the head the layout renders", () => {
   it("stays out of search and claims no canonical address", () => {
     const { content, meta } = head();
     expect(content("robots")).toBe("noindex");
+    expect(document.head.querySelectorAll('meta[name="robots"]')).toHaveLength(1);
     expect(document.head.querySelector('link[rel="canonical"]')).toBeNull();
     expect(meta("og:url")).toBeNull();
   });
@@ -89,6 +92,29 @@ describe("the head the layout renders", () => {
     state.page = { ...missing(), status: 500 };
     head();
     expect(document.title).toBe("Something went wrong | Roalson Interests");
+  });
+
+  it("says nothing of a page that broke while rendering, whose data is still there", () => {
+    state.page = {
+      ...missing(),
+      status: 500,
+      data: { title: "Bart Wilson", meta_description: "A partner.", jsonLd: { name: "Bart" } },
+    };
+    const { content, meta } = head();
+    expect(content("og:title")).toBe("Something went wrong | Roalson Interests");
+    expect(meta("description")).toBeNull();
+    expect(document.head.querySelector('script[type="application/ld+json"]')).toBeNull();
+  });
+
+  // On the server the layout has rendered before a page throws, so the error
+  // page has to title a 500 and keep it out of search with no help from it.
+  it("names itself and stays out of search without the layout", () => {
+    state.page = { ...missing(), status: 500 };
+    render(ErrorPage);
+    expect(document.title).toBe("Something went wrong | Roalson Interests");
+    expect(document.head.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe(
+      "noindex",
+    );
   });
 
   it("leaves a page that loaded with its own title and its canonical", () => {

@@ -10,10 +10,19 @@
   import BrandButton from "$lib/components/BrandButton.svelte";
   import { OFFICE } from "$lib/office";
   import { errorLabel } from "$lib/error-label";
+  import { composeTitle } from "$lib/seo";
 
   const missing = $derived(page.status === 404);
   const label = $derived(errorLabel(page.status));
 </script>
+
+<!-- The layout names an error page too, og:title included, but it has already
+     rendered by the time a page throws on the server: then this is all that
+     titles the 500 and keeps it out of search. -->
+<svelte:head>
+  <title>{composeTitle(label)}</title>
+  <meta name="robots" content="noindex" />
+</svelte:head>
 
 <div class="mx-auto max-w-[1440px] px-5 pt-10 pb-[100px] text-primary sm:px-8 lg:pt-20 xl:px-20">
   <div class="border-t-2 border-primary pt-[18px]">

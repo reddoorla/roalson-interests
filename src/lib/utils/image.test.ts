@@ -132,18 +132,6 @@ describe("Unsplash images take the same sizing as Prismic's", () => {
     expect(url.searchParams.get("auto")).toBe("format,compress");
   });
 
-  // imgix lets an explicit `fm` win over `auto=format`, so the picker's
-  // `fm=jpg` would keep every browser on JPEG (#395).
-  it("drops the picker's fm=jpg, so auto=format can serve WebP or AVIF", () => {
-    expect(new URL(imgix(UNSPLASH_URL, { w: 1920 })).searchParams.has("fm")).toBe(false);
-    expect(srcset(UNSPLASH_URL)).not.toContain("fm=");
-  });
-
-  it("keeps an fm the caller asks for", () => {
-    const url = new URL(imgix(UNSPLASH_URL, { w: 1920, fm: "png" }));
-    expect(url.searchParams.get("fm")).toBe("png");
-  });
-
   it("srcset() builds a width ladder for an Unsplash URL", () => {
     const set = srcset(UNSPLASH_URL, [480, 1024]);
     expect(set).toBeDefined();

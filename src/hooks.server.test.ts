@@ -8,6 +8,7 @@ import {
   isCmsFramedRoute,
   widenFrameAncestors,
 } from "$lib/security/cms-framing";
+import { SECURITY_HEADERS, UNFRAMED_HEADERS } from "$lib/security/headers";
 
 const POLICY =
   "default-src 'self'; frame-src 'self' https://repo.prismic.io; frame-ancestors 'self'; base-uri 'self'";
@@ -44,7 +45,8 @@ function netlifyHeaders(): Map<string, string> {
 describe("a server-rendered response and a prerendered one", () => {
   it("carry the same security headers", async () => {
     const expected = netlifyHeaders();
-    expect([...expected.keys()]).toContain("Strict-Transport-Security");
+    // Both ways round: a header only one of the two sends is drift as well.
+    expect(Object.fromEntries(expected)).toEqual({ ...SECURITY_HEADERS, ...UNFRAMED_HEADERS });
     const headers = await headersFor("/contact", "/contact");
     for (const [name, value] of expected) expect(headers.get(name), name).toBe(value);
   });
