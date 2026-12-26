@@ -1,6 +1,7 @@
+import { prerendered } from "$app/manifest";
 import type { Handle } from "@sveltejs/kit/hooks";
 
-import { legacyRedirect } from "$lib/legacy-redirects";
+import { legacyRedirect, orListing } from "$lib/legacy-redirects";
 import { isCmsFramedRoute, widenFrameAncestors } from "$lib/security/cms-framing";
 import { HSTS, SECURITY_HEADERS, UNFRAMED_HEADERS } from "$lib/security/headers";
 
@@ -11,7 +12,7 @@ export const handle: Handle = async ({ event, resolve }) => {
   if (legacy) {
     return new Response(null, {
       status: 301,
-      headers: { location: legacy, "Strict-Transport-Security": HSTS },
+      headers: { location: orListing(legacy, prerendered), "Strict-Transport-Security": HSTS },
     });
   }
 

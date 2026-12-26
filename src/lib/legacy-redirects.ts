@@ -124,3 +124,22 @@ export function legacyRedirect(pathname: string): string | null {
   if (exact) return exact;
   return LEGACY_PATTERNS.find(([re]) => re.test(path))?.[1] ?? null;
 }
+
+const LISTING = /^\/?properties\/[^/]+$/;
+
+/**
+ * `to`, or `/properties` when `to` is a listing this build has no page for: an
+ * editor has archived, renamed or unpublished it, and its old package URL
+ * would otherwise 301 to a 404 (#236). A publish rebuilds the site, so the list
+ * of built pages is the list of live listings.
+ *
+ * `prerendered` is `$app/manifest`'s. It is `[]` under `vite dev`, and an
+ * unreplaced string while the build is still prerendering; with no listing in
+ * it there is nothing to judge by, and `to` stands.
+ */
+export function orListing(to: string, prerendered: readonly { path: string }[]): string {
+  if (!LISTING.test(to) || !Array.isArray(prerendered)) return to;
+  const listings = prerendered.map(({ path }) => path).filter((path) => LISTING.test(path));
+  if (listings.length === 0) return to;
+  return listings.some((path) => path.replace(/^\//, "") === to.slice(1)) ? to : "/properties";
+}

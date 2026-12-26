@@ -8,6 +8,14 @@ import { isPlaceholderRepo } from "./routes";
 // on the built site, and where it points must answer 200. `vite preview`
 // runs the same hook Netlify's function does; Netlify's own redirect rules
 // are not in play for these paths (see that file).
+//
+// A listing an editor has archived has no page. The built site then answers
+// /properties instead (`orListing`), but the dev server, which CI runs this on,
+// has no list of built pages to know that by. So there a target may 404 only
+// if the listings page no longer links it: a broken route is still linked, and
+// still red.
+const PREVIEW = process.env.REDDOOR_GATE_SERVER === "preview";
+
 test(
   "every old www.roalson.com URL is a 301 to a page that answers 200",
   { tag: "@smoke" },
@@ -21,10 +29,14 @@ test(
       expect(location, path).toMatch(/^\/(?!\/)/);
       if (!targets.has(location)) targets.set(location, path);
     }
-    expect(targets.size, "distinct destinations").toBeGreaterThan(20);
+    const listing = await (await request.get("/properties")).text();
+    const isLive = (path: string) => listing.includes(`href="${path}"`);
+    const listings = [...targets.keys()].filter((to) => to.startsWith("/properties/"));
+    expect(listings.filter(isLive).length, "old packages of live listings").toBeGreaterThan(0);
     for (const [location, from] of targets) {
       const response = await request.get(location, { maxRedirects: 0 });
-      expect(response.status(), `${location}, from ${from}`).toBe(200);
+      const gone = !PREVIEW && listings.includes(location) && !isLive(location);
+      expect(response.status(), `${location}, from ${from}`).toBe(gone ? 404 : 200);
     }
   },
 );

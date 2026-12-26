@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { handle } from "./hooks.server";
 import {
   CMS_FRAMED_ROUTES,
@@ -9,6 +9,10 @@ import {
   widenFrameAncestors,
 } from "$lib/security/cms-framing";
 import { SECURITY_HEADERS, UNFRAMED_HEADERS } from "$lib/security/headers";
+
+vi.mock("$app/manifest", () => ({
+  prerendered: [{ path: "properties" }, { path: "properties/urban-loop-road" }],
+}));
 
 const POLICY =
   "default-src 'self'; frame-src 'self' https://repo.prismic.io; frame-ancestors 'self'; base-uri 'self'";
@@ -68,6 +72,25 @@ describe("a server-rendered response and a prerendered one", () => {
     expect(response.status).toBe(301);
     expect(response.headers.get("Strict-Transport-Security")).toBe(
       netlifyHeaders().get("Strict-Transport-Security"),
+    );
+  });
+});
+
+describe("an old listing package's URL", () => {
+  const locationFor = async (pathname: string) => {
+    const response = await handle({
+      event: { url: new URL(`https://example.com${pathname}`), route: { id: null } } as never,
+      resolve: async () => new Response(null),
+    });
+    return response.headers.get("location");
+  };
+
+  it("goes to the listing while it has a page, and to the listings once it has none", async () => {
+    expect(await locationFor("/props/Urban_Loop/Urban Loop package.pdf")).toBe(
+      "/properties/urban-loop-road",
+    );
+    expect(await locationFor("/props/5001_Walzem_Road/5001 Walzem Road package.pdf")).toBe(
+      "/properties",
     );
   });
 });
