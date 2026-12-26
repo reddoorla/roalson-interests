@@ -77,21 +77,24 @@ describe("a server-rendered response and a prerendered one", () => {
 });
 
 describe("an old listing package's URL", () => {
-  const locationFor = async (pathname: string) => {
+  const answerTo = async (pathname: string) => {
     const response = await handle({
       event: { url: new URL(`https://example.com${pathname}`), route: { id: null } } as never,
       resolve: async () => new Response(null),
     });
-    return response.headers.get("location");
+    return [response.status, response.headers.get("location")];
   };
 
+  // 302, because a listing can come back and a browser keeps a 301.
   it("goes to the listing while it has a page, and to the listings once it has none", async () => {
-    expect(await locationFor("/props/Urban_Loop/Urban Loop package.pdf")).toBe(
+    expect(await answerTo("/props/Urban_Loop/Urban Loop package.pdf")).toEqual([
+      301,
       "/properties/urban-loop-road",
-    );
-    expect(await locationFor("/props/5001_Walzem_Road/5001 Walzem Road package.pdf")).toBe(
+    ]);
+    expect(await answerTo("/props/5001_Walzem_Road/5001 Walzem Road package.pdf")).toEqual([
+      302,
       "/properties",
-    );
+    ]);
   });
 });
 

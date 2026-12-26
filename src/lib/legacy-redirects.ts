@@ -129,9 +129,10 @@ const LISTING = /^\/?properties\/[^/]+$/;
 
 /**
  * `to`, or `/properties` when `to` is a listing this build has no page for: an
- * editor has archived, renamed or unpublished it, and its old package URL
- * would otherwise 301 to a 404 (#236). A publish rebuilds the site, so the list
- * of built pages is the list of live listings.
+ * editor has archived or unpublished it, and its old package URL would
+ * otherwise redirect to a 404 (#236). A publish rebuilds the site, so the list
+ * of built pages is the list of live listings. A renamed listing goes to
+ * `/properties` too, until its new uid is written in PACKAGES.
  *
  * `prerendered` is `$app/manifest`'s. It is `[]` under `vite dev`, and an
  * unreplaced string while the build is still prerendering; with no listing in

@@ -10,9 +10,12 @@ export const handle: Handle = async ({ event, resolve }) => {
   // ($lib/legacy-redirects says why).
   const legacy = legacyRedirect(event.url.pathname);
   if (legacy) {
+    const location = orListing(legacy, prerendered);
     return new Response(null, {
-      status: 301,
-      headers: { location: orListing(legacy, prerendered), "Strict-Transport-Security": HSTS },
+      // A listing can come back, and browsers keep a 301: only the address an
+      // old URL will always have is permanent.
+      status: location === legacy ? 301 : 302,
+      headers: { location, "Strict-Transport-Security": HSTS },
     });
   }
 
