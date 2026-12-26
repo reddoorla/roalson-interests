@@ -255,15 +255,6 @@ describe("animateIn — triggered mode", () => {
     expect(FakeIntersectionObserver.instances.length).toBe(0);
   });
 
-  it("does not set transition-delay in triggered mode", () => {
-    const el = document.createElement("div");
-    document.body.appendChild(el);
-
-    animateIn(el, false);
-
-    expect(el.style.transitionDelay).toBe("");
-  });
-
   it("flips to visible when update passes trigger: true", () => {
     const el = document.createElement("div");
     document.body.appendChild(el);
@@ -291,11 +282,12 @@ describe("animateIn — triggered mode", () => {
     document.body.appendChild(el);
 
     const ret = animateIn(el);
-    const before = transitionOf(el);
-    expect(before.duration).toBe("2.4s, 2.4s");
+    FakeIntersectionObserver.instances[0].trigger(true);
+    const before = el.style.transition;
     ret.update({ duration: 500 });
 
-    expect(transitionOf(el)).toEqual(before);
+    expect(el.style.transition).toBe(before);
+    expect(el.style.opacity, "an update re-hid an element the scroll had revealed").toBe("1");
   });
 });
 

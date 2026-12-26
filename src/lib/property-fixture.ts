@@ -131,7 +131,7 @@ export function propertyFixture(
         size: "6205367",
       },
       aerial_map_url: { link_type: "Any" },
-      location: { latitude: 29.6572, longitude: -98.6297 },
+      location: { latitude: 29.6773878, longitude: -98.638346 },
       transaction_type: "Sale or Lease",
       total_price: "Contact Broker",
       price_per_unit: "$22.50 / SF",

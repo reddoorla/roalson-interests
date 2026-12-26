@@ -255,7 +255,7 @@ describe("propertyPackage", () => {
 describe("mapsUrl", () => {
   it("links the pin to Google Maps without an API key", () => {
     expect(mapsUrl(propertyFixture())).toBe(
-      "https://www.google.com/maps/search/?api=1&query=29.6572,-98.6297",
+      "https://www.google.com/maps/search/?api=1&query=29.6773878,-98.638346",
     );
   });
 
