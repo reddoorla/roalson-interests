@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 
-import { GARNET, OFF_WHITE } from "./expect-ring";
+import { expectRing, GARNET, OFF_WHITE } from "./expect-ring";
 import { hydrated, HYDRATION_TIMEOUT } from "./hydrated";
 import { axe } from "./axe";
 
@@ -29,11 +29,9 @@ import { axe } from "./axe";
 //   pnpm exec playwright test tests/interaction/listing-carousel.spec.ts --workers=1
 //   REDDOOR_GATE_SERVER=preview pnpm exec playwright test tests/interaction/listing-carousel.spec.ts
 //
-// On a production build `/dev/*` 404s (#120), so the same cases run against
-// the live /properties, whose content comes from Prismic; every count is read
-// off the page rather than assumed.
-const PREVIEW = process.env.REDDOOR_GATE_SERVER === "preview";
-const ROUTE = PREVIEW ? "/properties" : "/dev/properties";
+// The gate's preview server builds the /dev fixtures in, so both servers read
+// the same page: the live one need not have a Past Projects section.
+const ROUTE = "/dev/properties";
 const PHONE = { width: 390, height: 844 };
 const WIDE = { width: 1440, height: 900 };
 
@@ -48,7 +46,10 @@ async function open(browser: Browser, viewport = PHONE, options: { js?: boolean 
     javaScriptEnabled: options.js ?? true,
   });
   const page = await context.newPage();
-  await page.goto(ROUTE, { waitUntil: options.js === false ? "domcontentloaded" : "load" });
+  // `load`, never `domcontentloaded`: with no script on the page that one does not
+  // wait for a production build's stylesheets, and an unstyled page is exactly
+  // the visible, stacked list the no-script case asks for (#199).
+  await page.goto(ROUTE);
   if (options.js !== false) await hydrated(page);
   return { context, page };
 }
@@ -93,33 +94,6 @@ const focus = (page: Page) =>
       connected: el.isConnected,
     };
   });
-
-/** The ring AFTER its colour transition has landed. `expectRing` (the shared
- *  helper) polls until the ring matches, and a ring's first frame is
- *  `currentcolor` — the control's own text colour, which on these arrows IS
- *  the colour each case expects (cream glyph, off-white ring). So it passed
- *  with the garnet card's ring override deleted: measured, the outline read
- *  rgb(243, 241, 239) on the frame of focus with `--focus-ring` unset. This
- *  waits for the element to have no running animation first. */
-async function expectSettledRing(page: Page, target: Locator, color: string) {
-  await page.keyboard.press("Tab");
-  await target.evaluate((el) => (el as HTMLElement).focus());
-  await expect
-    .poll(() => target.evaluate((el) => el.getAnimations().length), {
-      timeout: HYDRATION_TIMEOUT,
-    })
-    .toBe(0);
-  expect(
-    await target.evaluate((el) => {
-      const cs = getComputedStyle(el);
-      return {
-        showing: el.matches(":focus-visible"),
-        color: cs.outlineColor,
-        width: cs.outlineWidth,
-      };
-    }),
-  ).toEqual({ showing: true, color, width: "2px" });
-}
 
 test.describe("with no script", () => {
   test(
@@ -307,9 +281,9 @@ test.describe("at 390, hydrated", () => {
         .evaluate((a) => a.classList.contains("bg-primary"));
       expect(garnetCard, "the first card on stage is garnet").toBe(true);
       const next = carousel.getByRole("button", { name: "Next slide" });
-      await expectSettledRing(page, next, OFF_WHITE);
+      await expectRing(page, next, OFF_WHITE);
       await page.keyboard.press("Enter");
-      await expectSettledRing(page, next, GARNET);
+      await expectRing(page, next, GARNET);
     } finally {
       await context.close();
     }
