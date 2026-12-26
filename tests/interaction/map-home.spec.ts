@@ -136,7 +136,8 @@ test.describe("the picture is there with no script at all", () => {
     // The raster at its OWN pixel size and centred — never `cover`, which would
     // scale it and put its roads where the tiles' are not.
     expect(full.size).toBe("1088px 1184px");
-    expect(full.position).toBe("50% 50%");
+    // Rounded to whole pixels (#141); property-map.spec.ts reads what that paints.
+    expect(full.position).toMatch(/50%.* .*50%/);
 
     // THE MECHANISM, FIRST: the layer that is not painted has no image to
     // fetch. This is the half that makes the byte claim below deterministic —

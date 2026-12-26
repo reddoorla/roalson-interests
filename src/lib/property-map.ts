@@ -34,7 +34,6 @@
 // only way the pin count can be true. See `clusterPoints`.
 import { asLink, isFilled } from "@prismicio/client";
 
-import type { FeaturedSlide } from "$lib/featured-properties";
 import { MAP_HOME as HOME, type HomeFrame } from "$lib/map-home";
 import { linkResolver } from "$lib/prismicio";
 import { mapsUrl } from "$lib/property";
@@ -110,26 +109,6 @@ export function sectionPoints(properties: readonly PropertyDocument[]): MapPoint
       lng: loc.longitude,
       href: asLink(property, { linkResolver }) ?? null,
       mapsUrl: search,
-      directionsUrl: directionsUrl(loc.latitude, loc.longitude),
-    });
-  }
-  return points;
-}
-
-/** The same, for the homepage band — whose slides are a content relationship's
- *  embedded fields, never a whole document (see $lib/featured-properties). */
-export function slidePoints(slides: readonly FeaturedSlide[]): MapPoint[] {
-  const points: MapPoint[] = [];
-  for (const slide of slides) {
-    const loc = slide.location;
-    if (!loc || typeof loc.latitude !== "number" || typeof loc.longitude !== "number") continue;
-    points.push({
-      id: slide.id,
-      title: slide.title,
-      lat: loc.latitude,
-      lng: loc.longitude,
-      href: slide.href,
-      mapsUrl: `https://www.google.com/maps/search/?api=1&query=${loc.latitude},${loc.longitude}`,
       directionsUrl: directionsUrl(loc.latitude, loc.longitude),
     });
   }

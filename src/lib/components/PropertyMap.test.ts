@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, cleanup } from "@testing-library/svelte";
+import { render, cleanup, fireEvent } from "@testing-library/svelte";
 import { flushSync, tick } from "svelte";
 
 import PropertyMap from "./PropertyMap.svelte";
@@ -286,6 +286,39 @@ function stubIntersecting({ mapHeight = 595, visible = 595, root = 900 } = {}) {
   );
 }
 
+/** An IntersectionObserver the test scrolls: each call reports the map with
+ *  `visible` of its 200px on screen. It starts wholly on screen. */
+function stubScrolling() {
+  const fire: ((visible: number) => void)[] = [];
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      live = true;
+      constructor(public cb: IntersectionObserverCallback) {}
+      observe() {
+        const report = (visible: number) => {
+          if (!this.live) return;
+          const entry = {
+            isIntersecting: visible > 0,
+            boundingClientRect: { height: 200 },
+            intersectionRect: { height: visible },
+            rootBounds: { height: 844 },
+          };
+          this.cb([entry as IntersectionObserverEntry], this as never);
+        };
+        fire.push(report);
+        report(200);
+      }
+      disconnect() {
+        this.live = false;
+      }
+    },
+  );
+  return (visible: number) => {
+    for (const report of fire) report(visible);
+  };
+}
+
 /**
  * A ResizeObserver whose callback the TEST can fire again, with a new box.
  *
@@ -518,6 +551,37 @@ describe("when the engine is asked for", () => {
     expect(record.controls, "one credit per frame change, never two at once").toHaveLength(3);
   });
 
+  // The window is five seconds of the visitor SEEING the line (#215).
+  it("stops the credit's clock while the map is scrolled away", async () => {
+    vi.useFakeTimers();
+    try {
+      stubResizeTo(350, 200);
+      const scroll = stubScrolling();
+      const { container } = render(PropertyMap, { props: { points, label: "Land" } });
+      await vi.waitFor(() => expect(engine.created).toHaveLength(1));
+      const line = document.createElement("details");
+      line.className = "maplibregl-ctrl-attrib maplibregl-compact maplibregl-compact-show";
+      container.querySelector("[data-map-canvas]")!.append(line);
+      const open = () => line.classList.contains("maplibregl-compact-show");
+      engine.created[0]!.handlers.load?.();
+      await tick();
+
+      vi.advanceTimersByTime(MAP_CREDIT_OPEN_MS - 2000);
+      scroll(40);
+      vi.advanceTimersByTime(MAP_CREDIT_OPEN_MS * 3);
+      expect(open(), "it ran out while nobody could see it").toBe(true);
+      scroll(200);
+      vi.advanceTimersByTime(1999);
+      expect(open(), "less than what was left has passed").toBe(true);
+      vi.advanceTimersByTime(1);
+      expect(open()).toBe(false);
+      await vi.dynamicImportSettled();
+      expect(engine.created, "scrolling back must not boot a second map").toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // MapLibre names its canvas "Map" and gives it role="region", so two maps on
   // the Properties page would be two identically named landmarks.
   it("renames the canvas after the section it is showing", async () => {
@@ -541,7 +605,7 @@ describe("when the engine is asked for", () => {
 
   // #154. What this can see is that maplibre was ASKED — the keyboard's
   // Shift+arrows and the two-finger twist — while both handlers stay enabled
-  // (the lock's set is unchanged). property-map.spec.ts turns a real map.
+  // property-map.spec.ts turns a real map.
   it("asks maplibre to disable keyboard and touch rotation, leaving both handlers on", async () => {
     stubIntersecting();
     render(PropertyMap, { props: { points, label: "Land" } });
@@ -1413,28 +1477,15 @@ describe("the camera the page drives", () => {
   // go the moment the page asks for a different listing, every time", step 2),
   // against a real MapLibre map and a real mouse drag.
 
-  // WHO ASKED (#118 review, MAJOR 2). The suspension ends when the VISITOR
-  // asks for a different listing, and on the homepage band the index moves on
-  // an 8000ms clock (`DWELL`) with nobody touching anything. `active` alone cannot tell
-  // those apart, so the caller says.
-  it("does not end a suspension for a change the page made on its own", async () => {
-    const { view, record } = await booted({ active: "b", activeBy: "auto" });
+  // A SUSPENSION ENDS WHEN THE VISITOR ASKS FOR A DIFFERENT LISTING. Every
+  // change of `active` on this component is that ask: on /properties the page
+  // moves `active` only when the visitor does (a card to the centre line, a pin,
+  // the panel), so there is no page-made change for it to ignore.
+  it("ends a suspension when the visitor asks for a different listing", async () => {
+    const { view, record } = await booted({ active: "b" });
     record.handlers.movestart?.({ originalEvent: new Event("pointerdown") });
     await tick();
-    await view.rerender({ points, label: "Land", active: "a", activeBy: "auto" });
-    await tick();
-    // The band advanced. Nobody asked for it, so the visitor's view stands.
-    expect(record.flights).toHaveLength(0);
-  });
-
-  it("ends it for the same change when the visitor is the one who asked", async () => {
-    // The control for the case above, one prop apart — and the reason the two
-    // are written as a pair: an `activeBy` the component simply ignored would
-    // pass the first test and fail this one.
-    const { view, record } = await booted({ active: "b", activeBy: "auto" });
-    record.handlers.movestart?.({ originalEvent: new Event("pointerdown") });
-    await tick();
-    await view.rerender({ points, label: "Land", active: "a", activeBy: "visitor" });
+    await view.rerender({ points, label: "Land", active: "a" });
     await tick();
     expect(record.flights).toHaveLength(1);
   });
@@ -1532,35 +1583,6 @@ describe("the camera the page drives", () => {
   // ONLY thing that can tell the camera a visitor just zoomed, and while the
   // in-page map declined the wheel it could not fire anywhere a camera runs.
   //
-  // WHY THE PAIR BELOW DRIVES `activeBy: "auto"` AND NOT THE PROPERTIES PAGE'S
-  // "visitor". A wheel suspends the camera until THE VISITOR asks for a
-  // different listing (see `drivenAt`), and on /properties the scroll that
-  // crosses to the next card IS the visitor asking — so there the suspension
-  // is over by the time the next flight is decided and the camera flies. What
-  // survives that crossing is the ZOOM, not the suspension, and the cases
-  // after this pair hold that. `"auto"` is the homepage band's clock, which is
-  // where the suspension itself has to HOLD. A first version of this pair used
-  // "visitor" and went red on the component being right.
-  it("counts a wheel over the canvas as the visitor driving the map", async () => {
-    const { view, record } = await booted({ active: "a", activeBy: "auto" });
-    record.canvasContainer.dispatchEvent(new WheelEvent("wheel", { cancelable: true }));
-    await tick();
-    const before = record.flights.length;
-    await view.rerender({ points, label: "Land", active: "b", activeBy: "auto" });
-    await tick();
-    expect(record.flights.length, "the clock does not move a map the visitor zoomed").toBe(before);
-  });
-
-  it("and without the wheel the same turn flies — the control for the case above", async () => {
-    // Positive evidence that the pair above measures the WHEEL and not a
-    // component that never flies for `activeBy: "auto"` at all.
-    const { view, record } = await booted({ active: "a", activeBy: "auto" });
-    const before = record.flights.length;
-    await view.rerender({ points, label: "Land", active: "b", activeBy: "auto" });
-    await tick();
-    expect(record.flights.length, "nothing is suspended, so the camera moves").toBe(before + 1);
-  });
-
   // THE VISITOR'S ZOOM SURVIVES THE CROSSING (the brief's requirement 2, and
   // the half of the reversal that is not about the wheel at all). Measured on
   // a production build before `chosenZoom` existed: the wheel took the land
@@ -1650,18 +1672,6 @@ describe("the camera the page drives", () => {
     expect(late.defaultPrevented, "once drawn, a wheel over the map is the map's").toBe(true);
     expect(reached, "and it reaches the container maplibre listens on").toBe(1);
 
-    // And only while maplibre would take it: with scroll-zoom off the tiles
-    // hand the wheel back to the page, so a marker must too.
-    record.scrollZoom.disable();
-    const off = new WheelEvent("wheel", {
-      deltaY: 120,
-      clientX: 100,
-      bubbles: true,
-      cancelable: true,
-    });
-    root.dispatchEvent(off);
-    expect(off.defaultPrevented, "scroll-zoom off: the page keeps its scroll").toBe(false);
-    expect(reached, "and nothing is sent to a map that would ignore it").toBe(1);
     view.unmount();
   });
 
@@ -1828,6 +1838,52 @@ describe("pressing a pin", () => {
     pin(view.container).click();
     await tick();
     expect(view.container.querySelector("[data-map-sheet]")).not.toBeNull();
+  });
+
+  // Escape is heard on the window, so the sheet can close with focus anywhere.
+  it("moves no focus when it closes the sheet from outside it", async () => {
+    const { view } = await booted({});
+    const elsewhere = document.createElement("button");
+    document.body.append(elsewhere);
+    try {
+      const zoomIn = view.container.querySelector<HTMLElement>("[data-map-control='zoom-in']")!;
+      for (const held of [elsewhere, zoomIn]) {
+        pin(view.container).click();
+        await tick();
+        held.focus();
+        await fireEvent.keyDown(window, { key: "Escape" });
+        await tick();
+        expect(view.container.querySelector("[data-map-sheet]")).toBeNull();
+        expect(document.activeElement).toBe(held);
+      }
+    } finally {
+      elsewhere.remove();
+    }
+  });
+
+  // A pointer press or the sheet's own close leaves focus on a pin; zooming out
+  // from there merges it into a cluster and takes the button away (#224).
+  it("hands focus on when a zoom takes the pin that holds it", async () => {
+    const { view, record } = await booted({});
+    const held = pin(view.container);
+    held.focus();
+    expect(document.activeElement).toBe(held);
+    record.zoomNow = 2;
+    record.handlers.zoom?.();
+    await tick();
+    expect(held.isConnected, "premise: the zoom merged the pins").toBe(false);
+    expect(document.activeElement).not.toBe(document.body);
+    expect(view.container.contains(document.activeElement)).toBe(true);
+  });
+
+  it("leaves focus on a pin that a zoom keeps", async () => {
+    const { view, record } = await booted({});
+    const held = pin(view.container);
+    held.focus();
+    record.zoomNow = 8;
+    record.handlers.zoom?.();
+    await tick();
+    expect(document.activeElement).toBe(held);
   });
 
   it("reports the listing instead, and opens no sheet, when the caller takes it", async () => {

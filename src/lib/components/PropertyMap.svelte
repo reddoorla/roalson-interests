@@ -1,48 +1,8 @@
-<script lang="ts" module>
-  /**
-   * The comp's per-section property map (#13), with its ground tones EXPORTED
-   * from this module script as `MAP_TONES`.
-   *
-   * (That paragraph is this file's row in docs/COMPONENTS.md, which reads
-   * `<script module>` exports into its surface column since #59. The
-   * component's own description is the comment on the instance script below.)
-   *
-   * THE BOX'S OWN GROUND, AND WHY IT IS A PROP.
-   *
-   * Before the tiles arrive — and forever, with scripting off — this component
-   * is not a map. It is a list of links, and a list of links needs a ground it
-   * is legible on. The first version hard-coded `bg-light text-primary`, which
-   * is right on the Properties page (sand panel on an off-white page, 9.38:1)
-   * and wrong on the homepage band, where it painted a full-bleed SAND
-   * rectangle over the band's #3d0707 until MapLibre finished booting —
-   * measured at 513 × 826.4 at 1455 × 900 and 375 × 200 at 390 × 844, i.e. the
-   * whole reserved column. Three comments in that PR asserted the opposite
-   * ("the band's #3d0707 is what shows through"), and the guard that claimed
-   * to measure it read `[data-map-slot]`, which is transparent and is NOT the
-   * element that paints. The child was.
-   *
-   * So the caller says which ground it is placing the map on, the way
-   * CarouselArrows and CarouselProgress already do. Measured, both ways round:
-   *
-   *   garnet  sand ground, garnet text      9.38:1   — the Properties page
-   *   cream   #3d0707 ground, off-white     15.13:1  — the homepage band
-   *
-   * `cream` paints the band's own colour rather than going transparent: it is
-   * the same pixel either way, and an explicit ground is what src/focus-floor
-   * .test.ts needs in order to give the list's focus ring a colour.
-   */
-  export const MAP_TONES = {
-    garnet: "bg-light text-primary",
-    cream: "bg-dark text-background",
-  } as const;
-</script>
-
 <script lang="ts">
   // The comp's per-section property map (#13): 397 x 595 in the Properties
-  // page's left column at 1440, 350 x 200 above the cards at 390, 512 x 827
-  // full-bleed on the homepage band and 390 x 200 full-bleed on its phone
-  // frame. Past Projects (the comp's Sold section, `section.past`) gets none
-  // (the 1440 tree draws one and its wrapper is `visible: false`).
+  // page's left column at 1440, 350 x 200 above the cards at 390. Past
+  // Projects (the comp's Sold section, `section.past`) gets none (the 1440
+  // tree draws one and its wrapper is `visible: false`).
   //
   // WHAT IS SERVER-RENDERED IS A LIST, NEVER A BOX. #13's definition of done
   // says the no-JS state must not be a blank box, and the honest reading of
@@ -157,9 +117,6 @@
     /** "off" never loads MapLibre — the state /dev/a11y-fixtures audits, so
      *  the axe gate stays hermetic (no tile host on the critical path). */
     engine?: "auto" | "off";
-    /** The ground this map is placed ON, because until the tiles arrive the box
-     *  IS that ground plus a list of links. See MAP_TONES. */
-    tone?: keyof typeof MAP_TONES;
     /** THE CAMERA THIS COMPONENT DOES NOT OWN. The id of the `points` entry
      *  the PAGE says is active, or null for "fit them all" — which is what an
      *  undriven map has always done. With `follow` false it marks the active
@@ -171,29 +128,6 @@
      *  it is whatever the caller puts here. Pressing a pin does not set it —
      *  see `onselect`. */
     active?: string | null;
-    /**
-     * WHO ASKED FOR THE CURRENT `active` — the only question this component
-     * cannot answer for itself, and the reason it has to be a prop (#118
-     * review, MAJOR 2).
-     *
-     * A gesture suspends the camera, and what ends the suspension is the
-     * visitor asking to be somewhere else. `active` alone cannot tell that
-     * apart from the PAGE moving on by itself: the homepage band advances
-     * after every 8000ms dwell with nobody touching anything, so the shipped
-     * rule — "`active` changed, therefore the visitor asked" — threw a
-     * visitor's own zoom away with no user action at all. Measured on a
-     * production build of `/` at 390x844 with motion allowed, when the dwell
-     * was still 4000ms: expand the band's map, four wheel-up ticks take it
-     * from z12 to z12.5387, and ~9s later, with no further input, the camera
-     * has issued 2 `flyTo` back to z12.
-     *
-     * So the caller says. `"visitor"` is the default because on the Properties
-     * page it is simply true — `active` there is the listing the visitor
-     * turned the panel to, or under List the card they scrolled to. The
-     * homepage band passes `"auto"` for the turns its clock made and
-     * `"visitor"` for the turns an arrow, a key or a swipe made.
-     */
-    activeBy?: "visitor" | "auto";
     /** Supplied: pressing a single-listing pin calls this with that listing's
      *  id INSTEAD of opening the details sheet. Absent: the sheet, exactly as
      *  before.
@@ -203,50 +137,15 @@
      *  in the column the pin sits beside — so a sheet is a second, smaller
      *  copy of it drawn over the map, and worse, a second place a listing can
      *  be "open". There the pin's job is to point AT the card, so the caller
-     *  passes `onselect` and turns its panel to it. On the homepage band there
-     *  is no card beside the map at all, so the sheet is the only detail there
-     *  is and it stays.
+     *  passes `onselect` and turns its panel to it. Absent, the sheet is the
+     *  only detail a press can show, and it stays.
      *
      *  ANSWER `true` when the press is now travelling to `active` and the
      *  camera should go straight to that listing (see `heading`). Anything
      *  else and the camera waits for `active`. Only the Properties List view
      *  answers true. */
     onselect?: (id: string) => boolean | void;
-    /**
-     * WHETHER A VISITOR MAY DRIVE THIS MAP AT ALL. True — the default, and
-     * what `/properties` always gets — or false, where the map is a picture
-     * the page is scrolled, swiped and tabbed straight past.
-     *
-     * The homepage band's rule, operator call 2026-09-23: "map should get all
-     * navigation tools when the slideshow is paused, and be uninteractable
-     * when the slideshow is running". The band passes `carousel.paused ||
-     * !carousel.eligible`: `paused` is the user's own stop (the Pause button,
-     * or focus entering the carousel) and is the same value the button's
-     * "Play slides" / "Pause slides" name is read off, so the lock and the
-     * button cannot disagree; `!eligible` is "nothing can run here at all",
-     * i.e. reduced motion. NOT `!carousel.rotating`, which the brief for this
-     * change ruled out because `rotating` is also false on hover. Measured on
-     * a production build of `/` at 1440x900: a pointer resting on the MAP
-     * does not pause the slideshow (the band turned 3791ms later — the map is
-     * outside the carousel's region); a pointer resting on the CARD does (no
-     * turn in 12s). So under `!rotating` the map would unlock whenever the
-     * pointer sat on the card beside it, and on a hidden tab — states in which
-     * the slideshow has not been stopped by anybody. (Hover stopped pausing
-     * this band later that day, `pauseOnHover: false`; the hidden tab stands.)
-     *
-     * ONE SWITCH FOR THE WHOLE SET, so the set cannot half-apply: every
-     * maplibre navigation handler this map was built with (`navigation`), the
-     * pins' press, whether the canvas can take focus and what it is called,
-     * and the grab cursor. Going false also hands the camera back to the page
-     * — see `applyInteractive`.
-     */
-    interactive?: boolean;
     follow?: boolean;
-    /** Called when one of the map's own controls (+, −, expand) is pressed
-     *  while `interactive` is false: the caller unlocks the map and the
-     *  control then acts. Absent, + and − do nothing on a locked map. The
-     *  homepage band passes `carousel.pause` (M1, operator call 2026-09-28). */
-    onengage?: () => void;
     class?: string;
   }
 
@@ -254,13 +153,9 @@
     points,
     label,
     engine = "auto",
-    tone = "garnet",
     active = null,
-    activeBy = "visitor",
     onselect,
-    interactive = true,
     follow = true,
-    onengage,
     class: passedClasses = "",
   }: Props = $props();
 
@@ -305,8 +200,15 @@
    *  by the visitor's first pan, zoom or press, and by `creditClock`; a no-op
    *  after the first call. `boot` sets it, `destroy` clears it. */
   let settleCredit: (() => void) | null = null;
-  /** MAP_CREDIT_OPEN_MS from MapLibre's `load`: the open window's other end. */
+  /** The open window's other end: MAP_CREDIT_OPEN_MS on screen, counted from
+   *  MapLibre's `load`. It stops while the map is scrolled (or tabbed) away, so
+   *  a visitor who comes back still gets what was left of it (#215). */
   let creditClock: ReturnType<typeof setTimeout> | undefined;
+  /** Half of the map is on screen, by the boot's own rule. */
+  let onScreen = false;
+  /** Starts, or stops, `creditClock` to match `onScreen`. `boot` sets it,
+   *  `destroy` clears it. */
+  let runCreditClock: (() => void) | null = null;
 
   /** Only a rendered first frame sets this. Not "the import resolved", not
    *  "no error was thrown" — MapLibre's own `load`, which it fires when the
@@ -333,7 +235,7 @@
    *  written from the constant, so the value the stylesheet applies and the
    *  value src/lib/map-marker-contrast.test.ts measures are one. The sheet's
    *  listing is held like the focused link's: a pin pressed on a map with no
-   *  `onselect` (the homepage band) opens a sheet naming it and leaves
+   *  `onselect` opens a sheet naming it and leaves
    *  `active` alone, and the listing the visitor chose must not look disabled
    *  beside one they did not. */
   const dimFor = (ids: readonly string[], dimmed: number = DIMMED_MARKER_OPACITY) =>
@@ -365,19 +267,13 @@
    * every re-fit — a resize, a re-render, a `ready` flip — must leave their
    * view alone.
    *
-   * AND "THE VISITOR" IS THE HALF THAT WAS MISSING. This shipped as "until the
-   * PAGE asks for a different listing", i.e. any change of `active` at all,
-   * and the homepage band changes `active` on an 8000ms timer with nobody
-   * touching anything — so on that band the suspension ended, every time,
-   * with no user action. Measured on a production build of `/` at 390x844,
-   * motion allowed, at the then 4000ms dwell: expand the band's map (at the
-   * time, the one state where scroll-zoom was the visitor's; since the
-   * reversal it is every state, which only makes this easier to reach), four
-   * wheel-up ticks to z12.5387, then no further input — ~9s later the camera
-   * had issued 2 `flyTo` back to z12 and
-   * the zoom was gone while the map was still expanded. Nobody could hold a
-   * view on that map for longer than one dwell. `activeBy` is how the caller
-   * says which kind of change this was; see the prop.
+   * EVERY CHANGE OF `active` IS THE VISITOR'S ASK. On /properties `active`
+   * moves only when the visitor asks for another listing (a card scrolled to
+   * the centre line, a pin, the panel), so the suspension ends at the first
+   * such change and no other. The rule shipped before this one ended it on any
+   * change of `active`, and a change the page made on its own threw a
+   * visitor's zoom away with nobody touching anything (measured, before the
+   * homepage band's map was taken out).
    *
    * Two rules were considered and rejected, recorded so they are not re-tried:
    *
@@ -386,8 +282,8 @@
    *    /properties the scroll IS how cards are crossed, so a 1px scroll ends
    *    the suspension and the very next crossing yanks the view — which is
    *    the same complaint, one step along, that the wheel half of this defect
-   *    was. It also ends a pan on the homepage band the instant the visitor
-   *    scrolls past the band at all. (That objection still stands, and it is
+   *    was. It would also end a pan the instant the visitor scrolled the page
+   *    at all. (That objection still stands, and it is
    *    worth saying plainly that the rule which shipped INSTEAD of it was the
    *    worse one: this one at least needs the visitor to do something.)
    *  - A TIMEOUT. A number nobody can justify, and it fires while the visitor
@@ -545,13 +441,6 @@
    *
    * `untrack` so this effect is driven by its inputs and not by its own write.
    *
-   * `activeBy` is read here rather than in `cameraMove` because it is about
-   * this TRANSITION of `active`, not about where the camera belongs: by the
-   * time the band's clock has moved on twice, nothing in the state says which
-   * of those moves the visitor made. Both props are written in the same
-   * reactive flush by the caller, so the value read here is the one that
-   * describes the change that woke this effect.
-   *
    * ASKING IS NOT THE SAME AS LETTING GO, which is `releaseDue`: a gesture
    * still in progress when the ask arrives finishes first, and its own
    * `moveend` (in `boot`) is what ends the suspension. The ask is re-read on
@@ -561,9 +450,7 @@
    */
   $effect(() => {
     const a = cameraActive;
-    const by = activeBy;
     untrack(() => {
-      if (by !== "visitor") return;
       const asked = drivenAt !== undefined && drivenAt !== a;
       releaseDue = asked && gestureInProgress(map);
       if (asked && !releaseDue) drivenAt = undefined;
@@ -709,23 +596,6 @@
    * maplibre's NavigationControl, so they are not handlers and not in here.
    */
   let navigation: Navigation[] = [];
-  /** What the live map was last set to — null until the first `applyInteractive`,
-   *  so the boot is told apart from a real change. Plain: a record, not an input. */
-  let applied: boolean | null = null;
-  /** Bumped when the map is handed back to the page, so the camera effect looks
-   *  again even when nothing else it reads has changed. See `applyInteractive`. */
-  let handedBack = $state(0);
-
-  /** The live camera is where this component last put it. Within a millionth:
-   *  a flight that landed and a jump both end on the exact target. */
-  const isAt = (instance: MapInstance, camera: Camera) => {
-    const c = instance.getCenter();
-    return (
-      Math.abs(c.lng - camera.lng) < 1e-6 &&
-      Math.abs(c.lat - camera.lat) < 1e-6 &&
-      Math.abs(instance.getZoom() - camera.zoom) < 1e-6
-    );
-  };
 
   /** One of this map's navigation handlers is active. For the wheel that is
    *  from maplibre's first zoom frame until 200ms after its ease settles,
@@ -743,74 +613,24 @@
   }
 
   /**
-   * TURN THE WHOLE INTERACTION SET ON OR OFF (`interactive`), and nothing in it
-   * one piece at a time.
+   * THE CANVAS'S INTERACTION SURFACE, set once when the map is built: focusable,
+   * named, and given the grab cursor. The navigation handlers are the ones
+   * maplibre builds the map with (`scrollZoom` and the rest in the constructor,
+   * and the two rotation switches in `boot`); `navigation` reads them off the
+   * instance and nothing here turns one on or off.
    *
-   * GOING OFF IS THE HOMEPAGE BAND'S PLAY BUTTON, and four things happen then
-   * beyond the switches, each because leaving it out was a way for the map to
-   * be left in a state nobody can get it out of:
-   *
-   *  1. WHAT IS IN PROGRESS ENDS FIRST. A drag or a wheel's zoom ease still
-   *     running when its handler is disabled is never told to stop — maplibre
-   *     skips a disabled handler — so `moveend` would never fire for it.
-   *     `map.stop()` ends every gesture and any ease, UNLESS a flight of this
-   *     component's is in the air and no gesture is active: that one is the
-   *     page's own camera, and it lands where `commanded` says.
-   *  2. THE SUSPENSION ENDS. A gesture while paused set `drivenAt`, and a
-   *     suspension survives the clock's turns (`activeBy: "auto"`, #118) — so
-   *     without this, Play would resume the photos under a map that no longer
-   *     follows them.
-   *  3. THE VISITOR'S ZOOM IS FORGOTTEN (`chosenZoom`). A locked map is the
-   *     slideshow's picture again, framed the slideshow's way; carrying a zoom
-   *     nobody can now change would be a setting with no control. The
-   *     operator's call to reverse, and one line.
-   *  4. THE CAMERA GOES BACK TO THE SLIDE ON SCREEN. `commanded` is what this
-   *     component last TOLD the map, so after a pan it still says "arrived" at
-   *     the listing the visitor panned away from; forgetting it when the live
-   *     camera is somewhere else is what makes the next look a flight. The
-   *     bump is what makes there BE a next look.
-   *
-   * The pin sheet closes too: it is a detail of a listing the slideshow is
-   * about to turn away from, drawn by a press that is no longer possible.
-   *
-   * GOING ON does only the switches. Nothing is in progress on a locked map,
-   * and the camera is already where the slideshow put it.
+   * maplibre gives the canvas `tabindex="0"` and the name "Map" in its
+   * constructor. This names it for this map: two maps on /properties would
+   * otherwise be two identically named landmarks.
    */
-  function applyInteractive(instance: MapInstance, on: boolean) {
-    if (applied === on) return;
-    const locking = applied === true;
-    applied = on;
-    if (locking && (gestureInProgress(instance) || !flying)) instance.stop();
-    for (const name of navigation) {
-      const h = handler(instance, name);
-      if (h.isEnabled() === on) continue;
-      if (on) h.enable();
-      else h.disable();
-    }
-    // Focus and name. maplibre gives the canvas `tabindex="0"` and names it
-    // "Map" in its constructor; a locked canvas takes no focus at all (not
-    // -1, which a click would still land on) and must not announce itself as
-    // interactive while it is not.
+  function markInteractive(instance: MapInstance) {
     const canvas = instance.getCanvas();
-    if (on) canvas.setAttribute("tabindex", "0");
-    else canvas.removeAttribute("tabindex");
-    canvas.setAttribute(
-      "aria-label",
-      on ? `${label} listings, interactive map` : `${label} listings, map`,
-    );
+    canvas.setAttribute("tabindex", "0");
+    canvas.setAttribute("aria-label", `${label} listings, interactive map`);
     // The grab cursor is maplibre's `.maplibregl-interactive` on this element;
     // the touch-action classes follow `dragPan` / `touchZoomRotate` by
     // themselves, which is what gives a finger's swipe back to the page.
-    instance.getCanvasContainer().classList.toggle("maplibregl-interactive", on);
-    if (!locking) return;
-    closeSheet();
-    drivenAt = undefined;
-    releaseDue = false;
-    stepping = null;
-    chosenZoom = null;
-    shortfall = 0;
-    if (!flying && commanded && !isAt(instance, commanded)) commanded = null;
-    handedBack += 1;
+    instance.getCanvasContainer().classList.add("maplibregl-interactive");
   }
 
   const measured = $derived(box.height > 0);
@@ -880,7 +700,7 @@
    *
    * THE CROSS-FADE IS ONE-SIDED ON PURPOSE. Fading the placeholder OUT while
    * the canvas fades IN puts both at 50% halfway through, and 50% over 50%
-   * over the tone ground is a visible dip to the sand — a flash of the thing
+   * over the ground behind them is a visible dip to that ground — a flash of the thing
    * the placeholder exists to replace. So the picture stays fully opaque and
    * only the canvas travels; when the canvas is opaque the picture is
    * invisible anyway and is simply removed. The removal is the only reason
@@ -894,8 +714,8 @@
    * removed: the canvas host's computed opacity was **0.535164**. The
    * transition had run barely half of its 300ms — a style recalculation under
    * load does not begin when a `setTimeout` does — so the picture went while
-   * the canvas was still half transparent, and for those frames the band's
-   * #3d0707 showed through the map. axe found it before a human did: with the
+   * the canvas was still half transparent, and for those frames the ground
+   * under it showed through the map. axe found it before a human did: with the
    * whole canvas subtree under an ancestor at partial opacity it answered
    * `color-contrast` with three `imgNode` INCOMPLETES for the OpenStreetMap
    * credit rather than a ratio, and featured-properties.spec.ts's audit went
@@ -980,20 +800,16 @@
    *
    * WHAT IT COSTS, AND IT IS A REAL COST. The line this replaces resolved
    * `active` through `activeTarget`, so a map opened already framed on the
-   * active listing and "nothing moves at load" was literally true — the
-   * homepage band's own comment says so, and #112 meant it. It is no longer
-   * true there: the band opens on MAP_HOME and FLIES to slide 0 once the
-   * picture has been handed over (`pictureUp` on `CameraState`, #132 — the
-   * flight used to start on the first frame after `load`, which is INSIDE the
-   * cross-fade, and put two cameras on screen at once). That is the
-   * operator's own ask read plainly —
-   * "a specific frame to always show as the default start … and then load the
-   * tile so that we have movement when necessary" — and the alternative was to
-   * give the band no placeholder at all, which is where the wait is worst. It
-   * is 500ms and WCAG 2.2.2 governs motion over five seconds, so no criterion
-   * changes; under `prefers-reduced-motion` `cameraMove` answers `jump` and
-   * there is no travel at all. Recorded because it was deliberate, not because
-   * it is free.
+   * active listing and "nothing moves at load" was literally true. It is no
+   * longer true where a picture is drawn: the map opens on MAP_HOME and flies
+   * to its active listing once the picture has been handed over (`pictureUp`
+   * on `CameraState`, #132 — the flight used to start on the first frame after
+   * `load`, which is INSIDE the cross-fade, and put two cameras on screen at
+   * once). The alternative was to give the map no placeholder at all, which is
+   * where the wait is worst. It is 500ms and WCAG 2.2.2 governs motion over
+   * five seconds, so no criterion changes; under `prefers-reduced-motion`
+   * `cameraMove` answers `jump` and there is no travel at all. Recorded because
+   * it was deliberate, not because it is free.
    *
    * WITHOUT a placeholder this is exactly what it always was: `active` through
    * the same `activeTarget` as `cameraMove` so a map never boots somewhere it
@@ -1083,11 +899,8 @@
       // at either bound move the page 0). The way out is to stop and move the
       // pointer, or the keyboard.
       //
-      // THIS OPTION IS THE SETTING'S STARTING STATE. The `$effect` keyed off
-      // `expanded` that used to turn it on and off is gone; what turns it off
-      // now is `interactive` (`applyInteractive`), the homepage band's lock.
-      // What makes the wheel reach it everywhere a visitor can aim is
-      // `forwardWheel`, below.
+      // THIS OPTION IS THE SETTING FOR THE MAP'S WHOLE LIFE. What makes the
+      // wheel reach it everywhere a visitor can aim is `forwardWheel`, below.
       scrollZoom: true,
       attributionControl: false,
       // Belt to `$lib/transitions`' braces below: told the preference, MapLibre
@@ -1095,8 +908,8 @@
       reduceMotion: $reducedMotion,
     });
     map = instance;
-    // #154. The handlers stay ENABLED — `touchZoomRotate.enable()` respects
-    // this flag — so the lock's `navigation` set is unchanged.
+    // #154. The handlers stay enabled — `touchZoomRotate.enable()` respects
+    // this flag — and `navigation` reads them off the instance as built.
     instance.keyboard.disableRotation();
     instance.touchZoomRotate.disableRotation();
 
@@ -1200,22 +1013,22 @@
       collapse();
     };
     settleCredit = settle;
+    let left = MAP_CREDIT_OPEN_MS;
+    let since: number | undefined;
+    runCreditClock = () => {
+      if (settled || !ready) return;
+      clearTimeout(creditClock);
+      if (since !== undefined) left -= performance.now() - since;
+      since = onScreen ? performance.now() : undefined;
+      if (onScreen) creditClock = setTimeout(settle, left);
+    };
     placeCredit(untrack(() => !fullControls));
 
-    // MapLibre names the canvas "Map" and gives it role="region", so two maps
-    // on the Properties page would be two identically named landmarks. The
-    // name is `applyInteractive`'s now, because it depends on whether the map
-    // is one; that call is also what takes the inventory it switches.
-    //
-    // HERE, at construction, and not first in the effect that follows
-    // `interactive`: that effect next runs when `ready` flips, and a locked
-    // band's canvas must not be focusable or named "interactive" at that
-    // flip. (Until it, the whole canvas host is `inert`.)
+    // The canvas is named and focusable from construction (`markInteractive`);
+    // until `ready` the whole canvas host is `inert`, so nothing is tabbed to
+    // before the map is drawn. `navigation` is read off the instance first.
     navigation = NAVIGATION.filter((name) => handler(instance, name).isEnabled());
-    applyInteractive(
-      instance,
-      untrack(() => interactive),
-    );
+    markInteractive(instance);
 
     // WHICH GESTURES COUNT AS "THE VISITOR DROVE THIS MAP", measured against
     // maplibre-gl 6.10.0 in Chromium rather than assumed — the old version of
@@ -1258,17 +1071,10 @@
     // suspends the camera until the visitor asks for a different listing, and
     // on /properties the next card crossing IS that ask — so on its own this
     // listener never kept a wheel zoom past a crossing. `chosenZoom` is what
-    // carries the zoom across; this is what makes `chosenZoom` record it, and
-    // what holds the view on the homepage band while its clock (not the
-    // visitor) turns.
-    //
-    // `isEnabled()` is load-bearing again: scroll-zoom is off on the homepage
-    // band's map while its slideshow runs (`interactive`), and a wheel over a
-    // locked map is the page's, not the visitor driving the map.
+    // carries the zoom across; this is what makes `chosenZoom` record it.
     instance.getCanvasContainer().addEventListener(
       "wheel",
       () => {
-        if (!instance.scrollZoom.isEnabled()) return;
         drivenAt = cameraActive;
         settle();
       },
@@ -1325,7 +1131,7 @@
       // The credit's clock starts at the first frame — see MAP_CREDIT_OPEN_MS
       // for why not at page load. The fade that brings the canvas up is 300ms
       // of it with motion allowed, and none under reduced motion.
-      creditClock = setTimeout(settle, MAP_CREDIT_OPEN_MS);
+      runCreditClock?.();
     });
   }
 
@@ -1334,6 +1140,7 @@
     map = null;
     placeCredit = null;
     settleCredit = null;
+    runCreditClock = null;
     clearTimeout(creditClock);
     ready = false;
     // A re-boot gets a map that has been told nothing yet, and one nobody has
@@ -1346,9 +1153,8 @@
     stepping = null;
     chosenZoom = null;
     shortfall = 0;
-    // A re-boot takes its own inventory and is its own first apply.
+    // A re-boot takes its own inventory.
     navigation = [];
-    applied = null;
     // The map that flight belonged to is gone. Without this the timer would
     // outlive the component and fire `landed += 1` on a destroyed one.
     endFlight();
@@ -1414,11 +1220,6 @@
   function forwardWheel(e: WheelEvent) {
     const instance = map;
     if (!instance || !ready) return;
-    // Only what maplibre would take. With scroll-zoom off its own `wheel`
-    // returns before `preventDefault()` and the page scrolls over the tiles;
-    // taking the page's scroll over a MARKER then would be the same hole the
-    // other way round.
-    if (!instance.scrollZoom.isEnabled()) return;
     const container = instance.getCanvasContainer();
     if (e.target instanceof Node && container.contains(e.target)) return;
     e.preventDefault();
@@ -1500,9 +1301,8 @@
    */
   let run: WheelRun | null = null;
 
-  /** This map would take a wheel that reached it right now: drawn, and
-   *  scroll-zoom on (it is off whenever `interactive` is). */
-  const takesWheel = () => map !== null && ready && map.scrollZoom.isEnabled();
+  /** This map would take a wheel that reached it right now: drawn. */
+  const takesWheel = () => map !== null && ready;
 
   $effect(() => {
     const root = boxEl;
@@ -1524,18 +1324,6 @@
       root.removeEventListener("wheel", withhold, { capture: true });
       run = null;
     };
-  });
-
-  // THE SWITCH, once the engine exists. `boot` applies the value the map was
-  // built under; this follows it from then on — the band's Pause and Play.
-  // `ready` is read for its DEPENDENCY, not its value: `map` is plain, so
-  // without it this would never re-run after boot.
-  $effect(() => {
-    const on = interactive;
-    void ready;
-    const instance = map;
-    if (!instance) return;
-    untrack(() => applyInteractive(instance, on));
   });
 
   function press(cluster: MapCluster) {
@@ -1588,7 +1376,7 @@
   }
 
   /**
-   * Closes the pin sheet (its ×, Escape, the lock). Focus in it is handed on
+   * Closes the pin sheet (its ×, Escape). Focus in it is handed on
    * first, or the sheet's removal drops it to <body> — inside the overlay's
    * dialog too. A keyboard's goes to the listing's link in the list: named,
    * and its chip is the ring (the pin is `aria-hidden`, a button with no name).
@@ -1628,7 +1416,8 @@
       i >= 0 && from.matches(":focus-visible")
         ? boxEl?.querySelectorAll<HTMLElement>("[data-map-link]")[i]
         : undefined;
-    (link ?? boxEl?.querySelector<HTMLElement>("[data-map-expand]"))?.focus();
+    if (link) link.focus();
+    else boxEl?.querySelector<HTMLElement>("[data-map-expand]")?.focus({ preventScroll: true });
   }
 
   // The zoom a +/− press leaves from, and why it is not always `getZoom()`:
@@ -1645,10 +1434,6 @@
     if (!instance || !ready) return;
     const z = instance.getZoom();
     if (delta > 0 ? z >= MAP_MAX_ZOOM - 1e-6 : z <= MAP_MIN_ZOOM + 1e-6) return;
-    if (!interactive) {
-      if (!onengage) return;
-      onengage();
-    }
     drivenAt = cameraActive;
     const base = flying && commanded ? commanded : null;
     if (base) endFlight();
@@ -1665,7 +1450,6 @@
   }
 
   function toggleExpanded() {
-    if (!expanded && !interactive) onengage?.();
     expanded = !expanded;
   }
 
@@ -1767,8 +1551,6 @@
     // Svelte re-tracks dependencies on each run, so a signal read after a bail
     // is not a dependency of the run that bailed.
     void landed;
-    // The same, for a map handed back to the page (`applyInteractive`).
-    void handedBack;
     const instance = map;
     if (!instance || size.width === 0) return;
     // Only when the box really changed. `active` now shares this effect, and
@@ -1837,18 +1619,24 @@
     placeCredit?.(compact);
   });
 
-  // + and − go with `fullControls` (a map crossing `lg`), and the pins and the
-  // canvas stop taking focus with `interactive` (the band's lock), before the
-  // DOM does: a keyboard on one is moved on rather than dropped to <body>.
+  // + and − go with `fullControls` (a map crossing `lg`), before the DOM does:
+  // a keyboard on one is moved on to expand rather than dropped to <body>.
   $effect.pre(() => {
     const full = fullControls;
-    const on = interactive;
     const held = document.activeElement;
     if (!held || !boxEl?.contains(held)) return;
     if (!full && held.matches("[data-map-control^='zoom']"))
       boxEl.querySelector<HTMLElement>("[data-map-expand]")?.focus();
-    else if (!on && held.matches("[data-map-pin], canvas"))
-      focusListing(held.getAttribute("data-map-pin") ?? undefined, held);
+  });
+
+  // A marker that holds focus goes when a zoom re-clusters it: focus is handed on
+  // by `closeSheet`'s rule, rather than dropped to <body> (#224).
+  $effect.pre(() => {
+    const drawn = new Set(clusters.map(({ id }) => id));
+    const held = document.activeElement;
+    if (!(held instanceof HTMLElement) || !boxEl?.contains(held)) return;
+    const id = untrack(() => Object.keys(clusterEls).find((key) => clusterEls[key] === held));
+    if (id !== undefined && !drawn.has(id)) focusListing(held.dataset.mapPin, held);
   });
 
   // (The `$effect` that used to hand scroll-zoom to the EXPANDED map and take
@@ -1862,6 +1650,7 @@
     const host = canvasHost;
     if (!host) return;
     let cancelled = false;
+    let booted = false;
     // HALF OF IT HAS TO BE ON SCREEN, and "half" is the smaller of half the
     // map and half the window — an 837px map in a 400px window can never be
     // half of ITSELF visible, and a threshold it can never cross is a map that
@@ -1869,7 +1658,7 @@
     //
     // This started as 300px of LEAD (`rootMargin: "300px 0px"`), and what that
     // actually did took measuring rather than reading. The map IS below the
-    // fold on the homepage — at 1455x900 the hero was 1007 tall and the map
+    // fold — at 1455x900 the hero was 1007 tall and the map
     // slot's top at y = 1007 when this was measured (921 for both since the
     // revised one-column hero of 2026-09-28, with the seeded copy), so ZERO
     // pixels of it are on screen at rest.
@@ -1894,19 +1683,23 @@
     // is the better rule anyway: a visitor who never scrolls to the map now
     // pays nothing for it, which is what "lazy" was supposed to mean. The
     // price is that the map arrives a little later than it used to — at
-    // 1440x900 the homepage band needed about 520px of scroll rather than 107
+    // 1440x900 a map needed about 520px of scroll rather than 107
     // (434 rather than 21 since the revised hero, measured on /dev/home) —
     // and until then its box shows the list of listings, which is the same
     // content. See issue #103.
     const io = new IntersectionObserver(
       (entries) => {
-        const entry = entries.find((e) => e.isIntersecting);
+        const entry = entries.at(-1);
         if (!entry) return;
         const root = entry.rootBounds?.height ?? window.innerHeight;
         const enough = Math.min(entry.boundingClientRect.height, root) / 2;
-        if (entry.intersectionRect.height < enough) return;
-        io.disconnect();
-        if (!cancelled) void boot(host);
+        const shown = entry.isIntersecting && entry.intersectionRect.height >= enough;
+        if (shown === onScreen) return;
+        onScreen = shown;
+        runCreditClock?.();
+        if (!shown || booted || cancelled) return;
+        booted = true;
+        void boot(host);
       },
       { threshold: [0, 0.25, 0.5, 0.75, 1] },
     );
@@ -1914,6 +1707,7 @@
     return () => {
       cancelled = true;
       io.disconnect();
+      onScreen = false;
       destroy();
     };
   });
@@ -1958,6 +1752,9 @@
   {#if expanded}
     <div aria-hidden="true" data-map-spacer class={passedClasses}></div>
   {/if}
+  <!-- The box's ground is the sand the comp draws the map on (garnet text on
+       it, 9.38:1). Until the tiles arrive the box IS that ground and a list of
+       links, and a list needs a ground it is legible on. -->
   <div
     bind:this={boxEl}
     use:trapFocus={{ enabled: expanded, restoreFocus }}
@@ -1968,9 +1765,8 @@
     data-map-ready={ready ? "" : undefined}
     data-map-home={home ? "" : undefined}
     data-expanded={expanded ? "true" : undefined}
-    data-map-locked={ready && !interactive ? "" : undefined}
     onwheel={forwardWheel}
-    class="relative isolate overflow-hidden {MAP_TONES[tone]} {passedClasses}"
+    class="relative isolate overflow-hidden bg-light text-primary {passedClasses}"
   >
     <!-- THE CONTENT. First in the DOM and first in the tab order, before the
          canvas and before every control, because it is what the map is a
@@ -2018,15 +1814,15 @@
          wrapper rather than on the root, deliberately: the wrapper is
          `absolute inset-0` so its size comes from the containing block and
          size containment cannot change anyone's layout, whereas the root
-         contributes to the homepage band's grid row.
+         contributes to its parent's grid row.
          ONLY THE MATCHING LAYER IS FETCHED, and the mechanism is that the
          other layer HAS NO IMAGE — not that its image is hidden. This read
          "a background image on a `display: none` element is not requested",
          which is a claim about an optimisation rather than about the cascade,
          and it was false here: with `background-image` in both layers' inline
          `style` a production build fetched BOTH rasters on 4/16 loads of
-         /properties at 1440, 8/16 at 390 and 16/16 of the homepage band at
-         1440 (#133). The first style pass runs before the container has a
+         /properties at 1440, 8/16 at 390 and 16/16 of a 1440 full-height box
+         (#133). The first style pass runs before the container has a
          size, so neither rule matches and nothing is `display: none` yet.
          The URL now comes from the SAME rule that grants `display: block`, so
          the losing layer never has an image to request at any point in the
@@ -2116,7 +1912,7 @@
                   )}px"
                   style:--map-dim={dim}
                   class="absolute grid place-items-center rounded-full bg-primary font-semibold
-                    text-light tabular-nums transition-opacity motion-reduce:transition-none"
+                    text-light tabular-nums transition-colors motion-reduce:transition-none"
                 >
                   {marker.count}
                 </span>
@@ -2131,12 +1927,14 @@
            so the OSMF safe harbour wants all of it on screen, on every frame.
            Outside the picture's `aria-hidden` box, because this is the same
            licence notice the live credit puts in the accessibility tree.
-           `z-[1]`: over the canvas while it fades in, so the live credit, the
-           same box, stays under this one until the swap. Toned and sized by
+           `z-[2]`: over the canvas while it fades in, so the live credit, the
+           same box, stays under this one until the swap, and over the live
+           pins, which are `z-[1]` and up before the fade is done (#222). The
+           sheet is `z-[2]` too and later in the DOM, so it covers both. Toned and sized by
            the live credit's own rules, below; the wrapper is the container
            those rules query. -->
       <div data-map-home-query class="pointer-events-none absolute inset-0">
-        <p data-map-home-credit class="pointer-events-auto absolute bottom-0 left-0 z-[1] m-0">
+        <p data-map-home-credit class="pointer-events-auto absolute bottom-0 left-0 z-[2] m-0">
           <!-- eslint-disable-next-line svelte/no-at-html-tags -- a constant, held to the committed style's attribution by scripts/map-home.test.ts -->
           {@html MAP_HOME_CREDIT}
         </p>
@@ -2167,8 +1965,8 @@
         // otherwise retire the picture on its own schedule. maplibre-gl.css
         // ships `.maplibregl-marker { transition: opacity .2s }`, which is
         // SHORTER than MAP_HOME_FADE_MS — the day anyone reaches for a real
-        // `maplibregl.Marker` the picture would go ~100ms early and the band's
-        // #3d0707 would show through a canvas at two-thirds opacity, which is
+        // `maplibregl.Marker` the picture would go ~100ms early and the ground
+        // under it would show through a canvas at two-thirds opacity, which is
         // the 0.535164 defect above arriving by a different door. Latent
         // today: the pins are plain SVG and `cooperativeGestures` is off.
         if (e.target === canvasHost && e.propertyName === "opacity" && ready) handOver();
@@ -2198,16 +1996,12 @@
                that the ACTIVE listing's pin is the one at the map's centre
                rather than that some pin is. A cluster stands for no single
                listing, so it carries its count instead, as it already did.
-               LOCKED (`interactive` false), a pin is `disabled` — no press,
-               and no focus even from a click, which `tabindex="-1"` alone
-               would still take — and lets the pointer through to the canvas
-               under it, whose cursor is then the page's, not a hand. -->
+               -->
           <button
             bind:this={clusterEls[cluster.id]}
             type="button"
             tabindex="-1"
             aria-hidden="true"
-            disabled={!interactive}
             data-map-pin={count === 1 ? cluster.points[0]!.id : undefined}
             data-map-cluster={count > 1 ? count : undefined}
             data-map-active={isActive ? "" : undefined}
@@ -2215,9 +2009,7 @@
             style:--map-dim={dim}
             style:--pin-scale={count === 1 ? pinScale(isActive, dim) : undefined}
             onclick={() => press(cluster)}
-            class="absolute top-0 left-0 border-0 bg-transparent p-0
-              {count === 1 ? '' : 'transition-opacity motion-reduce:transition-none'}
-              {interactive ? 'pointer-events-auto cursor-pointer' : 'pointer-events-none'}"
+            class="pointer-events-auto absolute top-0 left-0 cursor-pointer border-0 bg-transparent p-0"
           >
             {#if count === 1}
               <!-- `np_pin-map_4984332` — see $lib/property-map for the five
@@ -2242,7 +2034,7 @@
               <span
                 style="width:{d}px;height:{d}px;font-size:{Math.round(d * 0.42)}px"
                 class="grid place-items-center rounded-full bg-primary font-semibold text-light
-                  tabular-nums"
+                  tabular-nums transition-colors motion-reduce:transition-none"
               >
                 {count}
               </span>
@@ -2306,8 +2098,7 @@
            expand box, and only at 390; the zoom pair and the 1440 column are
            ours (no comp). The focus ring is on the PAINTED box, in garnet,
            inside the map: on the target it was clipped by the root's
-           `overflow-hidden` and toned off-white by the band's `cream` ground,
-           ~1:1 on the map. `aria-disabled` at a zoom bound keeps focus on it.
+           `overflow-hidden`. `aria-disabled` at a zoom bound keeps focus on it.
          + AND − ARE FULL-FRAME ONLY (operator, 2026-09-29): a compact map —
          the phone maps — carries expand alone, and a finger pinches. The
          column is bottom-anchored, so expand does not move when they go; the
@@ -2366,9 +2157,8 @@
 
 <style>
   /* No transition on the root, whatever a class on it says: a height that
-     changes at `lg` (the band's `lg:h-full` to `h-50`) would be drawn part-way,
-     0 tall below lg, and that unmounts the control column under a keyboard's
-     focus. */
+     changes at `lg` would be drawn part-way, 0 tall below lg, and that unmounts
+     the control column under a keyboard's focus. */
   [data-property-map] {
     transition-property: none;
   }
@@ -2405,8 +2195,8 @@
      THE LOWER BOUND IS NOT `frameFor`, and it is the half that mattered
      (#133). A container query is evaluated before layout has given the
      container a size, and an unresolved size reads as ZERO — which
-     `height < 300px` matches. So the homepage band, whose box ends up 843.44
-     tall, requested the COMPACT raster on every single load: 16 of 16, and
+     `height < 300px` matches. So a full-height map, whose box ends up 843.44
+     tall at 1440, requested the COMPACT raster on every single load: 16 of 16, and
      moving the URL into these rules alone did not touch that. `frameFor` is
      never asked about a zero-height box (the component measures first), so
      this excludes a case the function does not have rather than contradicting
@@ -2419,7 +2209,7 @@
      the browser does with `display: none`.
      The wrapper carries `container-type: size` rather than the root: it is
      `absolute inset-0`, so its size is the containing block's and size
-     containment cannot change what the root contributes to the homepage band's
+     containment cannot change what the root contributes to its parent's
      grid row. A browser with no container-query support matches NEITHER rule
      and shows no placeholder at all, which is exactly the pre-#122 state —
      the degradation is "as before", never "the wrong frame". */
@@ -2432,6 +2222,10 @@
     background-color: var(--map-home-ground);
     background-repeat: no-repeat;
     background-position: center center;
+    /* On whole pixels. Centred in a box of the other parity the picture sits
+       half a pixel off and the browser resamples all of it, which cost a
+       phone a third of its sharpness (#141). */
+    background-position: round(down, 50%, 1px) round(down, 50%, 1px);
   }
   @container (0px < height < 300px) {
     [data-map-home-frame="compact"] {
@@ -2448,7 +2242,7 @@
 
   /* THE ACTIVE LISTING, FEATURED (operator, 2026-09-29; Erik, 2026-10-09).
      Every marker that is not the active listing's — live or in the picture —
-     is drawn at `--map-dim`: a cluster as a whole, from DIMMED_MARKER_OPACITY,
+     is drawn at `--map-dim`: a cluster's disc, from DIMMED_MARKER_OPACITY,
      and a pin's fill only, from DIMMED_PIN_FILL (it has no outline).
      The markup writes it only while this map HAS an active listing (`markerDimmed`); with none, no
      marker carries the attribute and all of them stay at 1. The measurement
@@ -2457,21 +2251,31 @@
      A marker under the pointer or with keyboard focus goes back to 1: a
      control that looks disabled while it is being pointed at is lying, and
      `opacity` would dim the focus ring drawn on the element with it.
+     Neither is `opacity`, which axe-core gets wrong on text: it blends the
+     count over a disc it has already dimmed, and read a two-digit cluster at
+     4.47:1 where the page paints more (#205). The count is the ground's own
+     sand, near enough, so leaving it whole changes nothing to look at.
      The change animates on Tailwind's default duration and easing
-     (`transition-opacity` on a cluster, the pin rules below on a pin, 150ms),
+     (`transition-colors` on a cluster's disc, the pin rules below on a pin, 150ms),
      except on the two pins an active swap redraws (the active pin is another
      drawing, so their paths are new and start at their dim) — and not at all under
      reduced motion (`motion-reduce:transition-none`, as on the canvas host,
      and the pin rules' own media block). The expanded overlay is this same
      box, so it needs nothing of its own. */
-  [data-map-dimmed]:not([data-map-pin], [data-map-home-pin]) {
-    opacity: var(--map-dim);
+  [data-map-dimmed][data-map-home-cluster],
+  [data-map-dimmed][data-map-cluster] > * {
+    background-color: color-mix(
+      in srgb,
+      var(--color-primary) calc(var(--map-dim) * 100%),
+      transparent
+    );
   }
   [data-map-dimmed]:is([data-map-pin], [data-map-home-pin]) > svg > path {
     fill-opacity: var(--map-dim);
   }
-  [data-map-dimmed]:is(:hover, :focus-visible) {
-    opacity: 1;
+  [data-map-dimmed][data-map-home-cluster]:hover,
+  [data-map-dimmed][data-map-cluster]:is(:hover, :focus-visible) > * {
+    background-color: var(--color-primary);
   }
   [data-map-dimmed]:is(:hover, :focus-visible) > svg > path {
     fill-opacity: 1;
@@ -2577,9 +2381,7 @@
     }
   }
 
-  /* Drawn on the tiles or on sand, so a garnet ring on either tone: the band's
-     `bg-dark` root hands its children off-white, ~1.1:1 there. The list keeps
-     the root's, since before the map is drawn it is on #3d0707. */
+  /* Drawn on the tiles or on sand: a garnet ring reads on either. */
   [data-map-pins],
   [data-map-home-box],
   [data-map-sheet],
@@ -2621,7 +2423,7 @@
      `color-contrast` for this element and its three links with `incomplete`,
      "Element's background color could not be determined because element
      contains an image node". That incomplete is what forced the whole map
-     subtree out of the band's axe run, which in turn silenced axe over the
+     subtree out of axe's run, which in turn silenced axe over the
      OpenStreetMap credit this component argues is a LICENCE CONDITION. At
      100% it is garnet on sand, 9.38:1, measurable and fixed.
 
@@ -2644,7 +2446,7 @@
      claimed was opaque. Naming `.maplibregl-ctrl` here makes it (0,3,0) and
      wins on specificity rather than on injection order, which nothing in this
      repo controls. (Found by the axe case in featured-properties.spec.ts once
-     that band's map was allowed to finish booting; review of #121.) */
+     the map was allowed to finish booting; review of #121.) */
   :global([data-property-map] .maplibregl-ctrl.maplibregl-ctrl-attrib),
   [data-map-home-credit] {
     background-color: var(--color-light);
