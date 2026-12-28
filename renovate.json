@@ -3,5 +3,13 @@
   "extends": [
     "github>reddoorla/.github:renovate-config",
     "github>reddoorla/.github:renovate-staging-flow"
+  ],
+  "packageRules": [
+    {
+      "description": "staging-sync.yml calls the shared workflow at @main on purpose, so a fix there needs no PR here. Do not pin it.",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["reddoorla/reddoor-maintenance"],
+      "enabled": false
+    }
   ]
 }
