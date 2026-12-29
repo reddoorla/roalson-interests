@@ -1314,7 +1314,7 @@ describe("no marker opens under a control or the credit (plan guard 2i)", () => 
     compact: [control("expand", 0), credit("the (i)", 10, 24, 24)],
   };
 
-  /** The homepage band's picks (scripts/seed/pages.json). */
+  /** The homepage band's picks (the `home` document's three listings). */
   const bandPicks = improved.filter((p) =>
     ["25331-ih-10-west", "101-w-commerce-street", "13810-lookout-road"].includes(p.id),
   );

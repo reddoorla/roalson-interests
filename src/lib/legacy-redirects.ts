@@ -20,7 +20,7 @@ export const TREC_IABS = "/texas-information-about-brokerage-services.pdf";
 export const TREC_CPN = "/texas-consumer-protection-notice.pdf";
 
 /** Each listing's package on the old site, to its page here — the same
- *  pairing scripts/seed/listings.json records as the package's source. */
+ *  pairing tests/smoke/legacy-packages.json records. */
 const PACKAGES: [string, string][] = [
   ["/props/5001_Walzem_Road/5001 Walzem Road package.pdf", "5001-walzem-road"],
   ["/props/Riverwalk/Riverwalk package.pdf", "st-marys-at-martin-river-walk"],

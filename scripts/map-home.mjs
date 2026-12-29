@@ -3,6 +3,7 @@
 //
 //   pnpm map:home              # render both frames, write the rasters + manifest
 //   pnpm map:home --print      # render, report, write NOTHING
+//   CHROME_PATH=/path/to/chrome pnpm map:home   # with that Chromium, not the pinned one
 //
 // THIS IS A MAINTENANCE TOOL AND IT IS NEVER PART OF `pnpm build`, for the same
 // reason `scripts/map-style.mjs` is not: it needs a browser and a network, and
@@ -226,7 +227,7 @@ async function main() {
 
   const { chromium } = await import("@playwright/test");
   const { server, port } = await serve();
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
   const page = await browser.newPage({
     viewport: { width: 1280, height: 960 },
     deviceScaleFactor: 1,

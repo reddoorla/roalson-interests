@@ -14079,13 +14079,33 @@ What a visitor sees: nothing now. The caption and "at the site" show the next ti
 
 What a visitor sees: nothing. Lands on `staging`.
 
+## 2026-12-29: the seed loader is gone, and a cloud session has a setup script (#233, #208, #164)
+
+The operator chose to delete `scripts/seed/` rather than bring it up to date
+(2026-12-26, item 3 of the home base's `seven-small-setup-choices`). Its state
+files had lagged Prismic since 2026-09-22, and a later run would have staged the
+launch copy over what has been edited there since. Editing happens in Prismic.
+That also settles what was left of #208, a note inside one of the deleted files.
+
+Three tests read the folder as data, which is why this was not a plain delete.
+The old site's package URLs, by listing, are the one thing worth keeping: they
+moved to `tests/smoke/legacy-packages.json`, and swapping one uid in `PACKAGES`
+still turns `legacy-redirects.test.ts` red. The label rule lost its seed source
+and holds the other eight. `home-fixture.test.ts` is deleted: it only held the
+dev fixture to the seed's words, and there is no seed.
+
+`.claude/` is ignored here, so #164's setup script could never run as a session
+hook. It is `scripts/cloud-setup.sh`, run by hand once after cloning.
+`pnpm map:home` takes a browser from `CHROME_PATH`; a path that does not exist
+fails the run, and the container's own Chromium drew both frames.
+
 ## 2026-12-29 — The map renderer fails loudly and keeps marks apart (`claude/issue-cleanup-map-renderer`)
 
 **A map that lost data was stamped as good (#292).** MapLibre draws on without a tile or an icon and says so only in an `error` event nobody read. Now any such failure stops that map and keeps the old image. Belief corrected on contact: missing glyphs raise no event at all. MapLibre quietly draws the road names in a local font, so the page's own network failures are read for those. The same goes for a map tile answered 404, which MapLibre takes for an empty one. A tile the server lost but answers 200 with nothing in it still cannot be told from an empty one. A hung job stops after 25 minutes, and an imagery request that outlives its map is no longer charged to the next one.
 
 **Two pages quoted a count their map did not show (#292).** The map leaves a count off when it has no room, and the facts under it quoted it anyway: 175,000 at 402 W. Nueva and 14,330 at Kingsville, each the nearest one. `pkg.py` now reads the map's own record.
 
-**Placement (#294, #366, #368, #373, #376), measured on the 26 traffic maps and 23 aerials.** Fourteen traffic maps change. Two gain a logo in place of a name (El Merkadito at 101 W. Commerce and 402 W. Nueva), one label comes off the site (IH 10 at FM 1518), and 17 logos already on a map move. Of those, 9 lose their leader line, 6 get a shorter one, one had none and still has none, and one line grows by 6 px (the Children's Hospital at Urban Loop, 34 to 40). Two aerials move an intersection label; at Loop 1604 and 181 it had hidden a third of the frontage. Two rules caused the logo moves: a leader line may now cross its own business's name, which the logo replaces anyway, and a logo tries every spot beside its dot before a line to the far end of its name. The second came from review: with only the first, UTSA at St. Mary's went to an 85 px line and El Merkadito there to a 57 px one, both with room beside their dots. Keeping lines off logo outlines and reserving the scale bar and credit moved nothing.
+**Placement (#294, #366, #368, #373, #376), measured on the 26 traffic maps and 23 aerials.** Fourteen traffic maps change. Two gain a logo in place of a name (El Merkadito at 101 W. Commerce and 402 W. Nueva), one label comes off the site (IH 10 at FM 1518), and 17 logos already on a map move. Of those, 8 lose their leader line, 7 get a shorter one, one had none and still has none, and one line grows by 6 px (the Children's Hospital at Urban Loop, 34 to 40). Two aerials move an intersection label; at Loop 1604 and 181 it had hidden a third of the frontage. Two rules caused the logo moves: a leader line may now cross its own business's name, which the logo replaces anyway, and a logo tries every spot beside its dot before a line to the far end of its name. The second came from review: with only the first, UTSA at St. Mary's went to an 85 px line and El Merkadito there to a 57 px one, both with room beside their dots. Keeping lines off logo outlines and reserving the scale bar and credit moved nothing.
 
 **Tried and changed.** The first version of #368's air moved Costco and Walmart at Dove Canyon, which Erik approved with a dot 0.5 px away. Those logos are now marked `tight` and keep the rules they were approved under. #294 also asks to drop or shift dots near the pin; that would remove marks Erik approved, so it is a question for him, not built.
 
