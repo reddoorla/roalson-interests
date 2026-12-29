@@ -24,9 +24,8 @@ import { HYDRATION_TIMEOUT } from "./hydrated";
 //     until the layout mounts, on a load where kit restores a saved position
 //     (kit's own test, not the navigation type: round 7).
 //   - The same reload where kit cannot save (sessionStorage blocked, or full).
-//     Kit 3.1 leaves scrollRestoration "manual" and restores only from
-//     storage, so it landed at 0 (rounds 7 and 8). hooks.client.ts hands that
-//     restore back to the browser, as kit 2 did, and holds anchoring for it.
+//     Kit restores only from storage, so it landed at 0 (rounds 7 and 8).
+//     hooks.client.ts keeps the position in the history entry instead (#310).
 //   - A visitor who scrolls while a slow page is still hydrating keeps that
 //     position. A fix that re-applied kit's target after hydration snapped
 //     them back to it (2000→800, round 4).
@@ -34,10 +33,9 @@ import { HYDRATION_TIMEOUT } from "./hydrated";
 //     so a web font swapping in does not move the line a visitor is reading.
 //     Anchoring off for every load moved it 24-72px on /privacy (round 5).
 //
-// A MANUAL, PRODUCTION-BUILD INSTRUMENT. Neither glide reproduces under
-// `vite dev`, so on the dev server this spec skips itself rather than pass on
-// nothing, and the nightly workflow runs the dev server, so it is not in
-// `test:nightly`. Run it with the gate's preview server:
+// A PRODUCTION-BUILD INSTRUMENT. Neither glide reproduces under `vite dev`, so
+// on the dev server this spec skips itself rather than pass on nothing; the
+// nightly workflow's `preview` job is what runs it. By hand:
 //   REDDOOR_GATE_SERVER=preview pnpm exec playwright test tests/interaction/history-scroll.spec.ts --repeat-each 5
 //
 // `reducedMotion: "no-preference"` is required. The shared Playwright config
@@ -106,6 +104,16 @@ async function scrollAndReset(page: Page, y: number) {
   });
 }
 
+/** The entry is written once a scroll has ended, not on the way out. */
+const carried = (page: Page, y: number) =>
+  expect
+    .poll(() =>
+      page.evaluate(
+        () => (history.state as Record<string, { y: number }> | null)?.["reddoor:scroll"]?.y,
+      ),
+    )
+    .toBe(y);
+
 const trace = (page: Page) => page.evaluate(() => (window as unknown as Traced).__ys);
 
 test("Back to an entry saved at the top lands in one frame, five times over", async ({ page }) => {
@@ -154,13 +162,10 @@ test("loading the URL the tab is already on restores without drifting", async ({
   expect((await trace(page)).at(-1), "the same-URL load ends on the saved position").toBe(1500);
 });
 
-// Where kit 3.1 cannot save a position it restores nothing and leaves
-// scrollRestoration "manual", so a reload landed at 0 (#306, rounds 7 and 8);
-// hooks.client.ts hands that restore to the browser. /properties at 900: there
-// the browser's restore lands in the 14212px server-rendered page, and
-// hydration shrinking it to 2487px moved it to 1012 until anchoring was held
-// for the browser's restore too (round 8's review). At 1500 the browser lands
-// past the hydrated page's foot and is clamped to 1687, on kit 2 as on kit 3.
+// Where kit cannot save a position it restores nothing, so the history entry
+// carries it (`keepScrollWhereKitCannot`). Exact at 900, where hydration
+// shrinking /properties from 14212px to 2487px once moved it 112px, and at the
+// foot, where the browser's own restore landed 112px short (#306, #310).
 const storageFailures = {
   // Blocking all site data makes sessionStorage itself throw.
   blocked: () => {
@@ -193,15 +198,47 @@ const storageFailures = {
 };
 
 for (const [failure, install] of Object.entries(storageFailures)) {
-  test(`a reload with sessionStorage ${failure} still restores the position`, async ({ page }) => {
-    await page.addInitScript(install);
-    await traceScroll(page);
-    await open(page, "/contact");
-    await follow(page, "/properties");
-    await scrollAndReset(page, 900);
-    await page.reload({ waitUntil: "networkidle" });
-    await page.waitForTimeout(1500);
-    expect((await trace(page)).at(-1), "the reload ends on the saved position").toBe(900);
+  test.describe(`with sessionStorage ${failure}`, () => {
+    test.beforeEach(({ page }) => page.addInitScript(install));
+
+    for (const y of [900, 1640]) {
+      test(`a reload at ${y} still restores the position`, async ({ page }) => {
+        await traceScroll(page);
+        await open(page, "/contact");
+        await follow(page, "/properties");
+        await scrollAndReset(page, y);
+        await carried(page, y);
+        await page.reload({ waitUntil: "networkidle" });
+        await page.waitForTimeout(1500);
+        expect((await trace(page)).at(-1), "the reload ends on the saved position").toBe(y);
+      });
+    }
+
+    test("Back to another document, then Forward, restores the position", async ({ page }) => {
+      await traceScroll(page);
+      await open(page, "/contact");
+      await open(page, "/privacy");
+      await scrollAndReset(page, 800);
+      await carried(page, 800);
+      await page.goBack({ waitUntil: "networkidle" });
+      await expect(page).toHaveURL(/\/contact$/);
+      await page.goForward({ waitUntil: "networkidle" });
+      await expect(page).toHaveURL(/\/privacy$/);
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(800);
+    });
+
+    // Kit 3.1 threw in its popstate handler here and left the old page up under
+    // the new URL (reddoor-maintenance#1722); fixed in kit 3.5.3.
+    test("Forward after a reload shows the page its URL names", async ({ page }) => {
+      await open(page, "/privacy");
+      await follow(page, "/properties");
+      await page.reload({ waitUntil: "networkidle" });
+      await page.goBack({ waitUntil: "networkidle" });
+      await expect(page.locator("h1")).toHaveText(/privacy/i);
+      await page.goForward({ waitUntil: "networkidle" });
+      await expect(page).toHaveURL(/\/properties$/);
+      await expect(page.locator("h1")).toHaveText(/properties/i);
+    });
   });
 }
 

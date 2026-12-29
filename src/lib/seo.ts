@@ -7,9 +7,9 @@ import { imgix, isPrismicImageUrl } from "$lib/utils/image";
 export const SITE_NAME = "Roalson Interests";
 export const SITE_LOCALE = "en_US";
 
-/** Fallback meta description when a page has none. Empty = omit the tag —
- *  an absent description beats a generic one repeated on every result, since
- *  search engines then synthesize a snippet from the page copy instead. */
+/** Fallback meta description when a page has none. Empty = omit the tag.
+ *  It is empty so that a page missing its own fails tests/smoke/titles-meta
+ *  by name, rather than passing with a generic line shared by every page. */
 export const DEFAULT_DESCRIPTION = "";
 
 /** Fallback social-share card for pages with no `meta_image`. Empty = no
@@ -148,15 +148,21 @@ export interface ResolvedOgImage {
   height?: number;
 }
 
+/** imgix `crop` for a card cut from a portrait: find the face, and where none
+ *  is found keep the top. The default, the centre, cuts through the eyes. */
+export const PORTRAIT_CROP = "faces,top";
+
 /**
  * Resolve an og:image to an absolute URL. Prismic assets are imgix-cropped to
  * the card canvas (so width/height are known and advertised); other absolute
  * URLs pass through; root-relative static assets are made absolute against the
- * page origin. Returns undefined when there is no image.
+ * page origin. Returns undefined when there is no image. `crop` says which part
+ * of a Prismic image to keep (imgix's `crop`); unset is the centre.
  */
 export function resolveOgImage(
   image: string | null | undefined,
   origin: string,
+  crop?: string,
 ): ResolvedOgImage | undefined {
   if (!image) return undefined;
   // Alias the string before the type-guard call: `isPrismicImageUrl`'s
@@ -169,6 +175,7 @@ export function resolveOgImage(
         w: OG_IMAGE_WIDTH,
         h: OG_IMAGE_HEIGHT,
         fit: "crop",
+        ...(crop ? { crop } : {}),
       }),
       width: OG_IMAGE_WIDTH,
       height: OG_IMAGE_HEIGHT,

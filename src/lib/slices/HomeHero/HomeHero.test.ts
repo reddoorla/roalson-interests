@@ -145,7 +145,7 @@ describe("HomeHero slice", () => {
       [
         "subheading",
         getByText(
-          "Straight answers, honest advice, and a team that represents your interests, not ours. Done right for over 40 years.",
+          "Straight answers, honest advice, and your interests first. That’s how we’ve done it for over 40 years.",
         ),
       ],
     ] as const)
@@ -212,7 +212,7 @@ describe("HomeHero slice", () => {
     const { getByRole, getByText } = render(HomeHero, { props: { slice: homeHeroFixture() } });
     const h1 = getByRole("heading", { level: 1 });
     const sub = getByText(
-      "Straight answers, honest advice, and a team that represents your interests, not ours. Done right for over 40 years.",
+      "Straight answers, honest advice, and your interests first. That’s how we’ve done it for over 40 years.",
     );
     expect(sub.tagName).toBe("P");
     const first = getByRole("link", { name: "Properties" });

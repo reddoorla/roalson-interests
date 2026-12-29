@@ -40,11 +40,11 @@ back button and an arrow on SEE ALL cost the developer five gutted tests
 (#251), and not one of the five reds was a bug. So the suite is tiered by what
 a red _means_:
 
-| Tier                | Command                                     | Runs                                    | Holds                                                                                                                                       |
-| ------------------- | ------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Gate** (contract) | `pnpm test` (vitest + Playwright `@smoke`)  | every PR, inside the required `ci / ci` | what a client would call a bug: links and their targets, the form, keyboard and focus, no-JS, accessible names, AA contrast, data, SEO, CSP |
-| **Nightly**         | `pnpm test:nightly`                         | `nightly.yml`, never blocks a merge     | map camera, carousel and band motion: real bugs live here (#243), but every assertion is a race against a clock                             |
-| **Scaffold**        | `pnpm test:scaffold` (`pnpm test:e2e`: all) | on demand, while building               | comp geometry, pixel and computed-style pins, the numbers a slice was built to                                                              |
+| Tier                | Command                                     | Runs                                                                             | Holds                                                                                                                                       |
+| ------------------- | ------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Gate** (contract) | `pnpm test` (vitest + Playwright `@smoke`)  | every PR, inside the required `ci / ci`                                          | what a client would call a bug: links and their targets, the form, keyboard and focus, no-JS, accessible names, AA contrast, data, SEO, CSP |
+| **Nightly**         | `pnpm test:nightly`                         | `nightly.yml`, on the dev server and on a production build; never blocks a merge | map camera, carousel and band motion: real bugs live here (#243), but every assertion is a race against a clock                             |
+| **Scaffold**        | `pnpm test:scaffold` (`pnpm test:e2e`: all) | on demand, while building                                                        | comp geometry, pixel and computed-style pins, the numbers a slice was built to                                                              |
 
 - **A human's design change wins.** When a size, spacing, colour that still
   passes AA, duration, border, or an added button or link turns a test red,
@@ -290,11 +290,11 @@ entry is what survives it.
   `PAGE_FETCH_LINKS` in `src/lib/fetch-links.ts`, which names no price field:
   never add one there.
 - **The gate names live Prismic documents.** Team and listing UIDs are
-  hardcoded in `package.json` `reddoor.a11yRoutes`, in
-  `tests/smoke/routes.ts`, and in `src/lib/legacy-redirects.ts`, whose every
-  target a `@smoke` spec requires to answer 200. If an editor renames,
-  archives or unpublishes one, CI goes red on every PR with nothing pointing
-  at the content change.
+  hardcoded in `package.json` `reddoor.a11yRoutes` and in
+  `tests/smoke/routes.ts`. If an editor renames, archives or unpublishes one,
+  CI goes red on every PR with nothing pointing at the content change.
+  `src/lib/legacy-redirects.ts` names listings too, but copes: an old package
+  URL whose listing has no page goes to `/properties` (`orListing`).
 - **This repository is public.** The client's marketing PDFs and photographs
   go to Prismic, never into git (`.gitignore`, `/.feature-images/`).
 - **`tools/listing-packages/` is an offline tool**, not part of `pnpm build`:

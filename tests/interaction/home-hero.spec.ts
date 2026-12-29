@@ -17,7 +17,7 @@ import { DARK } from "./palette";
 //     after "Commercial" at every `lg` width.
 //
 // /dev/home is the home route's own markup over fixture data, through the real
-// layout. /dev/* 404s on every production build, so nothing in THIS file runs
+// layout. The site's own build 404s /dev/*, so the page itself is not measured
 // there (issue #28). home-hero-live.spec.ts re-runs the column and the served
 // face's line widths on `/`, which a production build does serve.
 //
@@ -276,7 +276,7 @@ test("at 1440 the band is ONE column on the gutter: headline, sentence, buttons,
   await fontsArrived(page);
   await expect(page.locator(`${band} a`)).toHaveText(["Properties", "Contact us"]);
   await expect(page.locator(`${band} h1 + p`)).toHaveText(
-    "Straight answers, honest advice, and a team that represents your interests, not ours. Done right for over 40 years.",
+    "Straight answers, honest advice, and your interests first. That’s how we’ve done it for over 40 years.",
   );
   // The old band's left-hand column held an h2 and a list. Both are gone.
   await expect(page.locator(`${band} ul`)).toHaveCount(0);

@@ -966,18 +966,17 @@ test.describe("rotation", () => {
     }
   });
 
-  test("…and where no listing is inside the opening frame, the LIST is the map — axe measures it on both grounds", async ({
+  test("…and where no listing is inside the opening frame, the LIST is the map — axe measures it", async ({
     page,
   }) => {
     // The other pre-boot state (#125): `homeFrames` is null, so no picture is
-    // drawn and the links are what a sighted visitor reads — on the band's
-    // #3d0707 as on a section's sand. /dev/home could not reach it (every
-    // featured listing was inside MAP_HOME), so /dev/a11y-fixtures draws one
-    // box per ground with `engine="off"`: nothing to race at all. (The band
-    // itself has drawn no map since 2026-10-09; the component's garnet ground
-    // is still the fixture's.)
+    // drawn and the links are what a sighted visitor reads, on a section's
+    // sand. /dev/home could not reach it (every featured listing was inside
+    // MAP_HOME), so /dev/a11y-fixtures draws one box with `engine="off"`:
+    // nothing to race at all. (The homepage band has drawn no map since
+    // 2026-10-09; the sand ground is the only one a map is drawn on.)
     await page.goto("/dev/a11y-fixtures");
-    for (const tone of ["garnet", "cream"]) {
+    for (const tone of ["garnet"]) {
       const selector = `[data-property-map]:has([aria-label="Beyond the opening frame, ${tone} listings"])`;
       const map = page.locator(selector);
       await expect(map).toHaveCount(1);
@@ -1272,7 +1271,7 @@ test.describe("motion", () => {
         const t0 = performance.now();
         /** The incoming last line's opacity transition's `startTime`, once the
          *  timeline has resolved it — null under reduced motion, where the
-         *  0.01ms transition is over before anything can read it. */
+         *  reset leaves no transition to read. */
         let origin: number | null = null;
         const findOrigin = () => {
           const onStage = slides.find((el) => !el.hasAttribute("inert"));
@@ -1760,15 +1759,11 @@ test.describe("motion", () => {
     // press", which read the OUTGOING slide (see `sampleAfterPress`).
     //
     // WHAT A PLAIN SWAP LOOKS LIKE, MEASURED, because it is not "opaque in the
-    // first frame". app.css turns every transition into a 0.01ms one on
-    // `all`, and a transition sits at its START for the frame it begins in:
-    // the first frame after the press showed the incoming lines at 0 / +8px
-    // with the old slide still visible, and the next showed the new slide
-    // whole and the old one gone, with no animation left running. That is the
-    // old slide for one more frame, then the new one — never anything in
+    // first frame": the frame the press lands in may still be the old slide's.
+    // That is the old slide for one more frame, then the new one — never anything in
     // between. So the claim is: no frame part-way, every frame from 100ms on
     // whole, and no photo ever given a transform. The last is the one app.css
-    // CANNOT give: it cuts a declared transition to 0.01ms, which would snap
+    // CANNOT give: it cuts a declared transition to 0s, which would snap
     // the photo to its end scale, so the slice must declare none.
     await page.goto(HOME);
     await adopted(page);
@@ -2514,7 +2509,7 @@ test.describe("motion", () => {
   test("reduced motion: no transform and no transition on any photo, from the served markup on", async ({
     page,
   }) => {
-    // Not `scale(1)` — NO style. app.css cuts every transition to 0.01ms with
+    // Not `scale(1)` — NO style. app.css cuts every transition to 0s with
     // no delay under reduce, so a declared transition to the end scale would SNAP there
     // and hold: a permanently zoomed photo dressed up as "no animation".
     //

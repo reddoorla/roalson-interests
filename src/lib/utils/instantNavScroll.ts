@@ -79,24 +79,30 @@ export function kitWillRestoreScroll(): boolean {
   }
 }
 
-/**
- * Whether the browser itself will restore a saved scroll position on this
- * page load: a reload or Back/Forward to an entry whose scroll restoration
- * is still "auto". At `hooks.client.ts` `init` the mode is the history
- * entry's own; kit sets "manual" only afterwards, so "auto" here means
- * `letBrowserRestoreWhenKitCannot` handed this entry back on the way out.
- */
-export function browserWillRestoreScroll(): boolean {
-  const navigation = performance.getEntriesByType("navigation")[0] as
-    PerformanceNavigationTiming | undefined;
-  return (
-    history.scrollRestoration === "auto" &&
-    (navigation?.type === "reload" || navigation?.type === "back_forward")
-  );
+/** Where a history entry carries its own scroll position when kit cannot save it. */
+const POSITION_KEY = "reddoor:scroll";
+
+/** The position this entry carries, when kit has none of its own to restore. */
+function carriedPosition(): { x: number; y: number } | undefined {
+  if (kitWillRestoreScroll()) return undefined;
+  return (history.state as Record<string, { x: number; y: number }> | null)?.[POSITION_KEY];
+}
+
+/** Whether a save the size of kit's would land: site data can be blocked
+ *  (`sessionStorage` itself throws) or the origin's quota spent (a write does). */
+function storageTakesWrites(): boolean {
+  const probe = "reddoor:probe";
+  try {
+    sessionStorage.setItem(probe, "x".repeat(4096));
+    sessionStorage.removeItem(probe);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
- * Scroll anchoring off for a page load on which kit or the browser restores
+ * Scroll anchoring off for a page load on which kit or this file restores
  * a saved position, until the root layout mounts (`releaseAnchoring`). Call it from
  * `hooks.client.ts` `init`, which kit 3 runs before that restore.
  *
@@ -111,7 +117,7 @@ export function browserWillRestoreScroll(): boolean {
  * visitor who scrolled during a slow load (round 4).
  */
 export function holdAnchoringForRestore(): void {
-  if (!kitWillRestoreScroll() && !browserWillRestoreScroll()) return;
+  if (!kitWillRestoreScroll() && !carriedPosition()) return;
   document.documentElement.style.overflowAnchor = "none";
   document.body.style.overflowAnchor = "none";
 }
@@ -123,25 +129,42 @@ export function releaseAnchoring(): void {
 }
 
 /**
- * When kit could not save this page's scroll position, hand its restore to
- * the browser. Call it from `hooks.client.ts` `init`.
+ * Keep and restore the scroll position where kit cannot. Call it from
+ * `hooks.client.ts` `init`, after `holdAnchoringForRestore`.
  *
- * Kit 3.1 sets `history.scrollRestoration = "manual"` at startup and restores
- * only from what it saved in `sessionStorage`; kit 2 also set it back to
- * "auto" on unload, and kit 3.1 does not. So where kit's save fails, nothing
- * restores and a reload or a Back from another site lands at 0 where kit 2
- * landed exactly: with site data blocked, `sessionStorage` throws (round 7's
- * review), and with the origin's storage full, reading works but the write
- * fails (round 8's). Kit saves on `beforeunload` and `visibilitychange`, both
- * before `pagehide`, so on `pagehide` this reads back whether the save landed
- * (`kitWillRestoreScroll`, kit's own test) and only if it did not sets "auto",
- * as kit 2 did. `browserWillRestoreScroll` then holds anchoring for that
- * restore on the next load. Returns the listener's remover (for tests).
+ * Kit 3 sets `history.scrollRestoration = "manual"` and restores only what it
+ * saved in `sessionStorage`. With site data blocked or the quota spent nothing
+ * is saved, and a reload or a Back from another site landed at 0. So the
+ * position rides in the history entry itself, which needs no storage, and is
+ * put back exactly as kit puts its own.
+ *
+ * Not the browser's own restore ("auto" on the way out), which this did until
+ * #310: Chromium landed the foot of /properties 112px short, because the page
+ * is 14212px tall until it hydrates to 2487px, and WebKit's `pagehide` on Back
+ * already sees the entry it is going to, so the wrong one was handed back.
+ * That is also why the position is written as each scroll ends and never on the
+ * way out: a write in WebKit's `pagehide` could land on the other entry, URL
+ * and all. Not covered: a reload after a quota that ran out mid-visit, and a
+ * Back without a page load to a page seen before a reload (kit remembers the
+ * others in memory).
+ *
+ * Returns the listener's remover (for tests).
  */
-export function letBrowserRestoreWhenKitCannot(): () => void {
-  const handBack = () => {
-    if (!kitWillRestoreScroll()) history.scrollRestoration = "auto";
+export function keepScrollWhereKitCannot(): () => void {
+  const carried = carriedPosition();
+  if (carried) scrollTo({ left: carried.x, top: carried.y, behavior: "instant" });
+
+  const carry = () => {
+    history.replaceState({ ...history.state, [POSITION_KEY]: { x: scrollX, y: scrollY } }, "");
   };
-  addEventListener("pagehide", handBack);
-  return () => removeEventListener("pagehide", handBack);
+  let settled: ReturnType<typeof setTimeout> | undefined;
+  const onScroll = () => {
+    clearTimeout(settled);
+    settled = setTimeout(carry, 150);
+  };
+  if (!storageTakesWrites()) addEventListener("scroll", onScroll, { passive: true });
+  return () => {
+    clearTimeout(settled);
+    removeEventListener("scroll", onScroll);
+  };
 }

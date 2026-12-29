@@ -3,7 +3,7 @@ import {
   disableSmoothScroll,
   flushLayoutForKitScroll,
   holdAnchoringForRestore,
-  letBrowserRestoreWhenKitCannot,
+  keepScrollWhereKitCannot,
   releaseAnchoring,
   restoreSmoothScroll,
 } from "./instantNavScroll";
@@ -121,90 +121,79 @@ describe("holdAnchoringForRestore", () => {
   });
 });
 
-describe("letBrowserRestoreWhenKitCannot", () => {
-  const savedByKit = (index: number) => {
-    history.replaceState({ "sveltekit:metadata": { historyIndex: index } }, "");
-    sessionStorage.setItem(
-      "sveltekit:history-info",
-      JSON.stringify({ [index]: { scroll: { x: 0, y: 900 } } }),
-    );
+describe("keepScrollWhereKitCannot", () => {
+  const INDEX = 1700000000000;
+  const metadata = { "sveltekit:metadata": { historyIndex: INDEX } };
+  const carried = () => (history.state as Record<string, unknown> | null)?.["reddoor:scroll"];
+  const scrolledTo = (y: number) => {
+    vi.spyOn(window, "scrollY", "get").mockReturnValue(y);
+    window.dispatchEvent(new Event("scroll"));
   };
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-    history.replaceState(null, "");
-    sessionStorage.clear();
-    history.scrollRestoration = "auto";
-  });
-
-  it("gives the restore back to the browser on pagehide when sessionStorage throws", () => {
+  const block = () =>
     vi.spyOn(window, "sessionStorage", "get").mockImplementation(() => {
       throw new DOMException("site data blocked", "SecurityError");
     });
-    history.scrollRestoration = "manual";
-    const remove = letBrowserRestoreWhenKitCannot();
-    expect(history.scrollRestoration).toBe("manual");
-    window.dispatchEvent(new Event("pagehide"));
-    expect(history.scrollRestoration).toBe("auto");
-    remove();
-  });
+  let scrollSpy: ReturnType<typeof vi.spyOn>;
+  let remove = () => {};
 
-  it("gives it back when storage reads but kit's save never landed (storage full)", () => {
-    history.replaceState({ "sveltekit:metadata": { historyIndex: 1700000000000 } }, "");
-    history.scrollRestoration = "manual";
-    const remove = letBrowserRestoreWhenKitCannot();
-    window.dispatchEvent(new Event("pagehide"));
-    expect(history.scrollRestoration).toBe("auto");
-    remove();
+  beforeEach(() => {
+    vi.useFakeTimers();
+    scrollSpy = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    history.replaceState(metadata, "");
   });
-
-  it("leaves kit's manual restore alone when kit saved this page's position", () => {
-    savedByKit(1700000000000);
-    history.scrollRestoration = "manual";
-    const remove = letBrowserRestoreWhenKitCannot();
-    window.dispatchEvent(new Event("pagehide"));
-    expect(history.scrollRestoration).toBe("manual");
-    remove();
-  });
-});
-
-describe("holdAnchoringForRestore when the browser restores", () => {
-  const loadType = (type: NavigationTimingType) =>
-    vi
-      .spyOn(performance, "getEntriesByType")
-      .mockReturnValue([{ type } as unknown as PerformanceEntry]);
 
   afterEach(() => {
+    remove();
+    vi.useRealTimers();
     vi.restoreAllMocks();
     releaseAnchoring();
-    history.scrollRestoration = "auto";
+    history.replaceState(null, "");
+    sessionStorage.clear();
   });
 
-  it("holds anchoring on a reload of an entry handed back to the browser", () => {
-    loadType("reload");
-    history.scrollRestoration = "auto";
+  it("writes each finished scroll into the entry when storage throws, beside kit's own state", () => {
+    block();
+    remove = keepScrollWhereKitCannot();
+    scrolledTo(900);
+    vi.advanceTimersByTime(1000);
+    expect(carried()).toEqual({ x: 0, y: 900 });
+    expect(history.state).toMatchObject(metadata);
+  });
+
+  it("does the same when storage reads but takes no write (quota spent)", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("storage full", "QuotaExceededError");
+    });
+    remove = keepScrollWhereKitCannot();
+    scrolledTo(900);
+    vi.advanceTimersByTime(1000);
+    expect(carried()).toEqual({ x: 0, y: 900 });
+  });
+
+  it("never touches the entry while storage works", () => {
+    remove = keepScrollWhereKitCannot();
+    scrolledTo(900);
+    vi.advanceTimersByTime(1000);
+    window.dispatchEvent(new Event("pagehide"));
+    expect(history.state).toEqual(metadata);
+  });
+
+  it("puts a carried position back, with anchoring held for it", () => {
+    block();
+    history.replaceState({ ...metadata, "reddoor:scroll": { x: 0, y: 1687 } }, "");
     holdAnchoringForRestore();
+    remove = keepScrollWhereKitCannot();
+    expect(scrollSpy).toHaveBeenCalledWith({ left: 0, top: 1687, behavior: "instant" });
     expect(document.documentElement.style.overflowAnchor).toBe("none");
   });
 
-  it("holds it on Back/Forward to such an entry", () => {
-    loadType("back_forward");
-    history.scrollRestoration = "auto";
-    holdAnchoringForRestore();
-    expect(document.documentElement.style.overflowAnchor).toBe("none");
-  });
-
-  it("leaves anchoring on for a first visit, whose entry is also auto", () => {
-    loadType("navigate");
-    history.scrollRestoration = "auto";
-    holdAnchoringForRestore();
-    expect(document.documentElement.style.overflowAnchor).toBe("");
-  });
-
-  it("leaves anchoring on for a reload kit kept manual and has nothing to restore", () => {
-    loadType("reload");
-    history.scrollRestoration = "manual";
-    holdAnchoringForRestore();
-    expect(document.documentElement.style.overflowAnchor).toBe("");
+  it("leaves the restore to kit when kit saved one, whatever the entry carries", () => {
+    history.replaceState({ ...metadata, "reddoor:scroll": { x: 0, y: 100 } }, "");
+    sessionStorage.setItem(
+      "sveltekit:history-info",
+      JSON.stringify({ [INDEX]: { scroll: { x: 0, y: 900 } } }),
+    );
+    remove = keepScrollWhereKitCannot();
+    expect(scrollSpy).not.toHaveBeenCalled();
   });
 });

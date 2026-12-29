@@ -296,9 +296,6 @@ function stubObservers(box = { width: 397, height: 595 }) {
 async function booted(
   active: string,
   more: {
-    interactive?: boolean;
-    activeBy?: "visitor" | "auto";
-    onengage?: () => void;
     onselect?: (id: string) => boolean | void;
     follow?: boolean;
   } = {},
@@ -308,9 +305,6 @@ async function booted(
     points: MapPoint[];
     label: string;
     active: string | null;
-    interactive?: boolean;
-    activeBy?: "visitor" | "auto";
-    onengage?: () => void;
     onselect?: (id: string) => boolean | void;
     follow?: boolean;
   } = $state({
@@ -961,24 +955,17 @@ describe("the zoom that is carried is one the visitor chose, on a listing", () =
 });
 
 // ---------------------------------------------------------------------------
-// A map the page can lock: the homepage band's Pause and Play
+// What a map is built with: every navigation tool, a focusable named canvas,
+// and pins that can be pressed (/properties)
 // ---------------------------------------------------------------------------
-//
-// Operator call, 2026-09-23: "map should get all navigation tools when the
-// slideshow is paused, and be uninteractable when the slideshow is running".
-// The band passes `interactive={carousel.paused || !carousel.eligible}`; these
-// cases hold what PropertyMap does with it, on one live map whose prop the test
-// flips — `rerender` would re-boot the map and every "after" would be about a
-// new one. The homepage band no longer draws a map (2026-10-11), so nothing on
-// the site locks one today; `interactive` stays a prop of the component.
-describe("a map the page can lock (the homepage band's Pause and Play)", () => {
+describe("a map is built focusable, named and pressable", () => {
   /** The navigation handlers that are on, by name. */
   const on = (record: { nav: Record<string, { enabled: boolean }> }) =>
     Object.entries(record.nav)
       .filter(([, h]) => h.enabled)
       .map(([name]) => name)
       .sort();
-  /** Everything a locked map must not offer, read off the DOM. */
+  /** What the canvas and its pins offer, read off the DOM. */
   const surface = (view: { container: HTMLElement }, record: { canvas: HTMLCanvasElement }) => {
     const pins = [...view.container.querySelectorAll<HTMLButtonElement>("[data-map-pin]")];
     return {
@@ -989,10 +976,8 @@ describe("a map the page can lock (the homepage band's Pause and Play)", () => {
         disabled: p.disabled,
         through: p.classList.contains("pointer-events-none"),
       })),
-      locked: view.container.querySelector("[data-property-map]")!.hasAttribute("data-map-locked"),
     };
   };
-  /** What an always-interactive map has — `/properties` — for comparison. */
   const PROPERTIES_SET = [
     "boxZoom",
     "doubleClickZoom",
@@ -1002,145 +987,15 @@ describe("a map the page can lock (the homepage band's Pause and Play)", () => {
     "touchZoomRotate",
   ];
 
-  it("a map built locked offers nothing: no handler, no focus, no press, no hand", async () => {
-    const { record, view } = await booted("a", { interactive: false });
-    expect(on(record), "every navigation handler is off").toEqual([]);
-    const s = surface(view, record);
-    expect(s.tabindex, "the canvas takes no focus, not even from a click").toBeNull();
-    expect(s.name, "and does not call itself interactive").toBe("Land listings, map");
-    expect(s.grab, "no grab cursor").toBe(false);
-    expect(s.pins.length, "pins to check").toBeGreaterThan(0);
-    for (const pin of s.pins)
-      expect(pin, "every pin inert and see-through").toEqual({ disabled: true, through: true });
-    expect(s.locked).toBe(true);
-  });
-
-  it("the control: a map built interactive is exactly what /properties has", async () => {
+  it("the canvas is focusable, named for what it does, grabbable, and its pins are pressable", async () => {
     const { record, view } = await booted("a");
     expect(on(record)).toEqual(PROPERTIES_SET);
     const s = surface(view, record);
     expect(s.tabindex).toBe("0");
     expect(s.name).toBe("Land listings, interactive map");
     expect(s.grab).toBe(true);
+    expect(s.pins.length, "pins to check").toBeGreaterThan(0);
     for (const pin of s.pins) expect(pin).toEqual({ disabled: false, through: false });
-    expect(s.locked).toBe(false);
-  });
-
-  it("Pause hands over that same set, whole, and moves no camera", async () => {
-    const { props, record, view } = await booted("a", { interactive: false });
-    props.interactive = true;
-    flushSync();
-    expect(on(record), "all navigation tools means the /properties set").toEqual(PROPERTIES_SET);
-    expect(surface(view, record)).toMatchObject({
-      tabindex: "0",
-      name: "Land listings, interactive map",
-      grab: true,
-      locked: false,
-    });
-    expect(record.commands, "unlocking is not a reason to move").toHaveLength(0);
-    // …and Play takes the whole set back.
-    props.interactive = false;
-    flushSync();
-    expect(on(record)).toEqual([]);
-    expect(surface(view, record)).toMatchObject({ tabindex: null, grab: false, locked: true });
-  });
-
-  it("Play ends a drag in progress rather than stranding it", async () => {
-    const { props, record } = await booted("a", { interactive: true });
-    record.nav.dragPan!.active = true;
-    props.interactive = false;
-    flushSync();
-    expect(record.stops, "map.stop() ended the gesture").toBeGreaterThan(0);
-    expect(record.nav.dragPan!.active).toBe(false);
-    expect(record.nav.dragPan!.enabled).toBe(false);
-  });
-
-  it("Play leaves the page's own flight in the air to land, and issues no second one", async () => {
-    // The in-flight hold (#127/#128) on the band: a visitor's arrow press
-    // flies the camera, and Play pressed inside those 500ms must neither cut
-    // the arc (a `stop()` would leave it at a waypoint) nor re-issue it.
-    const { props, record } = await booted("a", { interactive: true, activeBy: "visitor" });
-    props.active = "b";
-    flushSync();
-    expect(flights(record), "the turn's flight").toHaveLength(1);
-    elapse(100);
-    props.interactive = false;
-    flushSync();
-    expect(record.stops, "the flight was not stopped").toBe(0);
-    elapse(CAMERA_FLIGHT_MS + 50);
-    expect(record.commands, "and nothing followed it once it landed").toHaveLength(1);
-  });
-
-  it("Play hands the camera back: to the slide on screen, and then the clock's turns", async () => {
-    // Paused, the visitor wheels and pans; the clock is the band's
-    // (`activeBy: "auto"`), whose turns a suspension outlives (#118).
-    const { props, record } = await booted("a", { interactive: true, activeBy: "auto" });
-    record.canvasContainer.dispatchEvent(new WheelEvent("wheel", { cancelable: true }));
-    record.handlers.movestart?.({ originalEvent: new Event("mousemove") });
-    record.centerNow = { lng: -99.5, lat: 30.1 };
-    flushSync();
-
-    props.interactive = false;
-    flushSync();
-    const back = record.commands.at(-1);
-    expect(back?.kind, "the map goes back to the listing the photo shows").toBe("fly");
-    expect(back!.center[0]).toBeCloseTo(points[0]!.lng, 6);
-    expect(back!.zoom, "at the frame's own zoom").toBe(12);
-
-    // And the clock's next turn is followed: the suspension ended at Play.
-    elapse(CAMERA_FLIGHT_MS + 1);
-    props.active = "b";
-    flushSync();
-    expect(flights(record).at(-1)!.center[0], "the clock's turn flew").toBeCloseTo(
-      points[1]!.lng,
-      6,
-    );
-  });
-
-  it("…where, left interactive, the same clock turn is held — the control", async () => {
-    const { props, record } = await booted("a", { interactive: true, activeBy: "auto" });
-    record.canvasContainer.dispatchEvent(new WheelEvent("wheel", { cancelable: true }));
-    flushSync();
-    props.active = "b";
-    flushSync();
-    expect(record.commands, "a suspension outlives the clock").toHaveLength(0);
-  });
-
-  it("Play forgets the visitor's zoom: the slideshow is framed its own way again", async () => {
-    // Paused: the wheel took the map to 13.25 and an arrow press carried it to
-    // the next listing (`chosenZoom`, the builder's carry).
-    const { props, record } = await booted("a", { interactive: true, activeBy: "visitor" });
-    record.canvasContainer.dispatchEvent(new WheelEvent("wheel", { cancelable: true }));
-    record.zoomNow = 13.25;
-    record.handlers.zoomend?.();
-    props.active = "b";
-    flushSync();
-    expect(flights(record).at(-1)!.zoom, "paused, the turn carries their zoom").toBe(13.25);
-    elapse(CAMERA_FLIGHT_MS + 1);
-
-    props.interactive = false;
-    props.activeBy = "auto";
-    flushSync();
-    expect(flights(record).at(-1)!.zoom, "Play puts the frame's zoom back").toBe(12);
-    elapse(CAMERA_FLIGHT_MS + 1);
-    props.active = "c";
-    flushSync();
-    expect(flights(record).at(-1)!.zoom, "and the clock flies at it").toBe(12);
-  });
-
-  it("Play closes the pin sheet, whose press is no longer possible", async () => {
-    const { props, record, view } = await booted("a", { interactive: true });
-    view.container.querySelector<HTMLButtonElement>("[data-map-pin]")!.click();
-    flushSync();
-    expect(view.container.querySelector("[data-map-sheet]"), "the sheet opened").not.toBeNull();
-    props.interactive = false;
-    flushSync();
-    expect(view.container.querySelector("[data-map-sheet]")).toBeNull();
-    // …and a locked pin opens nothing, however it is pressed.
-    view.container.querySelector<HTMLButtonElement>("[data-map-pin]")!.click();
-    flushSync();
-    expect(view.container.querySelector("[data-map-sheet]")).toBeNull();
-    void record;
   });
 });
 
@@ -1222,14 +1077,6 @@ describe("the +/− buttons are the visitor's zoom (P3)", () => {
     expect(eases(record).at(-1)!.zoom).toBe(from - 1);
   });
 
-  it("holds the view against the clock's next turn, as a wheel does", async () => {
-    const { props, record, view } = await booted("a", { activeBy: "auto" });
-    press(view, "zoom-in");
-    props.active = "b";
-    flushSync();
-    expect(flights(record), "a clock turn does not undo the visitor's +").toHaveLength(0);
-  });
-
   it("over a flight still in the air, steps from where the flight was GOING", async () => {
     const { props, record, view } = await booted("a");
     props.active = "b";
@@ -1257,25 +1104,6 @@ describe("the +/− buttons are the visitor's zoom (P3)", () => {
       view.container.querySelector("[data-map-control='zoom-out']")!.hasAttribute("aria-disabled"),
       "the control",
     ).toBe(false);
-  });
-
-  it("on a locked map asks the page to engage it first, then acts", async () => {
-    const engage = vi.fn();
-    const { record, view } = await booted("a", { interactive: false, onengage: engage });
-    press(view, "zoom-in");
-    expect(engage).toHaveBeenCalledTimes(1);
-    expect(eases(record), "and then zooms").toHaveLength(1);
-    press(view, "expand");
-    expect(engage).toHaveBeenCalledTimes(2);
-    expect(view.container.querySelector("[data-property-map]")!.getAttribute("data-expanded")).toBe(
-      "true",
-    );
-  });
-
-  it("…and without `onengage` a locked map's + does nothing — the control", async () => {
-    const { record, view } = await booted("a", { interactive: false });
-    press(view, "zoom-in");
-    expect(eases(record)).toHaveLength(0);
   });
 });
 

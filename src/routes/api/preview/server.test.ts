@@ -31,6 +31,8 @@ describe("GET /api/preview", () => {
     [{ type: "person", uid: "matt-howard" }, "/preview/team/matt-howard"],
     [{ type: "page", uid: "about" }, "/preview/about"],
     [{ type: "page", uid: "home" }, "/preview"],
+    // No page of its own; its photographs are the Properties page's (#192).
+    [{ type: "page_media", uid: null }, "/preview/properties"],
   ])("sends a %o preview to its own route: %s", async (doc, location) => {
     const { response } = await preview(doc);
     const res = await response;
@@ -39,7 +41,7 @@ describe("GET /api/preview", () => {
   });
 
   it("falls back to the homepage for a document with no route", async () => {
-    const res = await preview({ type: "page_media", uid: null }).response;
+    const res = await preview({ type: "unrouted", uid: null }).response;
     expect(res.headers.get("location")).toBe("/preview");
   });
 

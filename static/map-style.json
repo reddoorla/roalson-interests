@@ -9,6 +9,18 @@
       "type": "background"
     },
     {
+      "filter": [
+        "match",
+        [
+          "geometry-type"
+        ],
+        [
+          "MultiPolygon",
+          "Polygon"
+        ],
+        true,
+        false
+      ],
       "id": "park",
       "paint": {
         "fill-color": "#d3d7bd",
@@ -20,6 +32,18 @@
       "type": "fill"
     },
     {
+      "filter": [
+        "match",
+        [
+          "geometry-type"
+        ],
+        [
+          "MultiPolygon",
+          "Polygon"
+        ],
+        true,
+        false
+      ],
       "id": "park_outline",
       "paint": {
         "line-color": "#c4c9a9",
@@ -132,8 +156,8 @@
       "minzoom": 12,
       "paint": {
         "fill-antialias": true,
+        "fill-color": "#d3d7bd",
         "fill-opacity": 0.8,
-        "fill-pattern": "wetland_bg_11",
         "fill-translate-anchor": "map"
       },
       "source": "openmaptiles",
@@ -1551,7 +1575,7 @@
       ],
       "id": "road_area_pattern",
       "paint": {
-        "fill-pattern": "pedestrian_polygon"
+        "fill-color": "#fdfcf9"
       },
       "source": "openmaptiles",
       "source-layer": "transportation",
@@ -3886,6 +3910,13 @@
       "type": "fill"
     },
     {
+      "filter": [
+        "!",
+        [
+          "has",
+          "hide_3d"
+        ]
+      ],
       "id": "building-3d",
       "minzoom": 14,
       "paint": {
@@ -3907,6 +3938,17 @@
     {
       "filter": [
         "all",
+        [
+          "==",
+          [
+            "typeof",
+            [
+              "get",
+              "admin_level"
+            ]
+          ],
+          "number"
+        ],
         [
           ">=",
           [

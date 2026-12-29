@@ -5,31 +5,20 @@ import { expect, type Page } from "@playwright/test";
 // masthead-scrim.spec.ts each grew a private copy of it, and the second copy
 // had to rediscover what the first knew (#170).
 //
-// WHY IT IS NOT `el.style.x = v`. The harness forces `reducedMotion: "reduce"`
-// on every test, and app.css's reduce block gives EVERY element
-// `transition-duration: 0.01ms !important` over a computed
-// `transition-property: all`. So under this harness any change of computed
-// value starts a transition, and until it runs out the element keeps its OLD
-// value, even against an inline `!important`. Two consequences, both measured:
+// WHY IT IS NOT `el.style.x = v`. An element with a transition on the property
+// keeps its OLD value until the transition runs out, even against an inline
+// `!important`; and a property a child inherits runs through the child's own
+// transition. masthead-scrim.spec.ts hid the bar with `visibility: hidden` and
+// shot its menu glyph still visible, at 1.00:1, sand on sand.
 //
-//  - On the element written: canvas-ground.spec.ts wrote `body`'s transform
-//    and read `matrix(1, 0, 0, 1, 0, 0)` back in the same task.
-//  - On its DESCENDANTS, for an inherited property: masthead-scrim.spec.ts hid
-//    the bar with `visibility: hidden; transition: none`, both `!important`.
-//    The bar computed `hidden` at once, but its CTA and menu button inherit
-//    visibility through transitions of their own, still computed `visible` a
-//    frame later, and were in the screenshot: the menu glyph at 1.00:1, sand
-//    on sand. force-style.spec.ts pins that lag, and pins it on the reduce
-//    rule. Measured 2026-09-28 on /contact: all 12 of the bar's descendants
-//    still `visible` in the writing task under `reduce`; 0 under
-//    `no-preference`; 0 under `reduce` with the rule's duration deleted.
+// Until #223 this was every element on the page: the harness forces
+// `reducedMotion: "reduce"`, and app.css's reduce block gave each one a 0.01ms
+// transition of `all`. It is 0s now, and force-style.spec.ts holds that. The
+// helper stays for the specs that run with motion allowed.
 //
 // So: `transition: none !important` beside every write, on the element and,
 // for an inherited property, on every descendant too; then POLL until every
 // one of them computes the value, because "I wrote it" is not "it is applied".
-// app.css's rule stays as it is: CSS cannot select "elements that declared a
-// transition", so the only root fix is `transition-duration: 0s`, which stops
-// `transitionend` firing under `reduce` at all: a product call, not a spec's.
 
 /** Inherited properties a pixel-reading spec writes. A child takes these from
  *  its parent through a transition of its own, so the write goes to every

@@ -66,14 +66,13 @@ import {
 //
 // TWO THINGS THE SHARED HARNESS FORCES:
 //
-//  - `contextOptions.reducedMotion: "reduce"` on every test. Combined with
-//    app.css's `@media (prefers-reduced-motion: reduce) { *, *::before, *::after
-//    { transition-duration: 0.01ms !important } }` and a computed
-//    `transition-property: all`, EVERY style written from script starts a
-//    transition, and a synchronous read back gets the OLD value. Measured here:
+//  - `contextOptions.reducedMotion: "reduce"` on every test. While
+//    app.css's reduce rule set a transition-duration of 0.01ms (it is 0s since
+//    #223) over a computed `transition-property: all`, EVERY style written from script starts a
+//    transition, and a synchronous read back got the OLD value. Measured here:
 //    `document.body.style.transform = "translateY(120px)"` then
 //    `getComputedStyle(document.body).transform` returns
-//    `matrix(1, 0, 0, 1, 0, 0)` in the same task, and the element's rect is
+//    `matrix(1, 0, 0, 1, 0, 0)` in the same task, and the element's rect was
 //    unmoved. The first draft of this file did exactly that and sampled the
 //    hero's own garnet while believing it had sampled the ground above it — a
 //    vacuous green of precisely the shape CLAUDE.md warns about. Every write
@@ -132,7 +131,7 @@ async function pixel(page: Page, x: number, y: number): Promise<number[]> {
  *
  * Suppressing the transition makes the proxy faithful rather than lenient: a
  * real rubber-band is a compositor translation with no CSS in it at all, so the
- * transition the reduce rule would start is an artifact of the proxy, not of
+ * transition a write could start is an artifact of the proxy, not of
  * the thing under test. And the poll, because two frames was enough on four of
  * this file's tests and not on the other two, which is how a fixed frame count
  * fails: intermittently, and silently, by measuring the page at rest.

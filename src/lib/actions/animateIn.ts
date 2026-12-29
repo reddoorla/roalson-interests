@@ -195,6 +195,23 @@ export function animateIn(node: HTMLElement, param?: AnimateInParam) {
     };
   }
 
+  // A page slow enough to mount after app.css's missing-bundle fail-safe has
+  // already shown this element: hiding it now would fade it out under the reader.
+  if (
+    cfg.mode !== "triggered" &&
+    node.hasAttribute("data-reveal") &&
+    node.getAnimations?.().some((a) => a.playState === "finished")
+  ) {
+    reveal(node);
+    release();
+    return {
+      update() {},
+      destroy() {
+        unwatch();
+      },
+    };
+  }
+
   if (cfg.mode === "triggered") {
     if (cfg.trigger) {
       hide();

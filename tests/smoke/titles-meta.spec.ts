@@ -12,9 +12,16 @@ import { smokeRoutes } from "./routes";
 
 const pages = smokeRoutes.filter((r) => (r.expectStatus ?? 200) === 200);
 
+// An attribute's value may hold a bare `>` ("3 > 2"), which Svelte does not
+// escape, so the tag ends at the first `>` outside quotes.
+const DESCRIPTION_TAG = /<meta\s(?:[^>"]|"[^"]*")*name="description"(?:[^>"]|"[^"]*")*>/i;
+
+/** "Projects" and "projects " are the same title to a reader. */
+const sameText = (value: string) => value.replace(/\s+/g, " ").trim().toLowerCase();
+
 function headOf(html: string) {
   const title = /<title[^>]*>([^<]*)<\/title>/i.exec(html)?.[1]?.trim() ?? "";
-  const tag = /<meta\s[^>]*name="description"[^>]*>/i.exec(html)?.[0] ?? "";
+  const tag = DESCRIPTION_TAG.exec(html)?.[0] ?? "";
   const description = /content="([^"]*)"/i.exec(tag)?.[1]?.trim() ?? "";
   return { title, description };
 }
@@ -37,9 +44,9 @@ test(
         ["description", description, descriptions],
       ] as const) {
         if (!value) continue;
-        const other = seen.get(value);
+        const other = seen.get(sameText(value));
         if (other) problems.push(`duplicate ${kind} "${value}": ${other} + ${route.path}`);
-        else seen.set(value, route.path);
+        else seen.set(sameText(value), route.path);
       }
     }
     expect(

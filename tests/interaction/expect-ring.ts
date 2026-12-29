@@ -23,12 +23,14 @@ export { GARNET, OFF_WHITE };
  *     in three with the link's own sand text colour: the focus trap moved
  *     focus between the calls, and the second measured an unfocused element
  *     (whose outline colour computes to `currentcolor`).
- *   - Read in the same task as the focus, EVERY run failed with the control's
- *     text colour: Tailwind's `transition-colors` lists `outline-color`, so at
- *     the instant of focus the ring is still leaving `currentcolor`.
+ *   - Read in the same task as the focus, with motion allowed, it gave the
+ *     control's text colour: Tailwind's `transition-colors` lists
+ *     `outline-color`, so at the instant of focus the ring is still leaving
+ *     `currentcolor`. On a control whose text is already the ring colour asked
+ *     for, that read PASSED with the ring's own colour deleted (#186).
  *
  *  So: `showing` must be true in the same read that reports the colour, and
- *  the read repeats until the transition has landed. An outline colour on an
+ *  the read counts only once no transition is running on the outline. An outline colour on an
  *  element whose ring is not showing is a number about nothing.
  *
  *  THE TIMEOUT IS `hydrated.ts`'s AND NOT PLAYWRIGHT'S 5s, for that file's own
@@ -47,6 +49,9 @@ export async function expectRing(page: Page, target: Locator, color: string) {
           (el as HTMLElement).focus();
           const cs = getComputedStyle(el);
           return {
+            settled: !el
+              .getAnimations()
+              .some((a) => (a as CSSTransition).transitionProperty?.startsWith("outline")),
             showing: el.matches(":focus-visible"),
             color: cs.outlineColor,
             width: cs.outlineWidth,
@@ -55,5 +60,5 @@ export async function expectRing(page: Page, target: Locator, color: string) {
         }),
       { timeout: HYDRATION_TIMEOUT },
     )
-    .toEqual({ showing: true, color, width: "2px", style: "solid" });
+    .toEqual({ settled: true, showing: true, color, width: "2px", style: "solid" });
 }

@@ -23,21 +23,17 @@
   //
   // THE PIN is CSS, and it is in src/app.css (`[data-pinned-band]`), not in
   // this file's classes — read the comment there before changing either half.
-  // PinnedPhotoBand draws its two ELEMENTS:
-  //
-  //   <section data-pinned-band>      the band
-  //   <div class="pinned-band-spacer"> exactly one footer-height of room
+  // PinnedPhotoBand draws the band, `<section data-pinned-band>`, and nothing
+  // else: Slice Machine finds a slice by its index among the zone's children,
+  // so a second root here put every later slice off by one (#332).
   //
   // `position: sticky` is bounded by its PARENT. The band is the last thing in
   // <main> and the footer is outside <main>, so on its own the band's
   // containing block ends where the band ends and it has nowhere to stick.
-  // The spacer is that room; app.css sizes it from the `--footer-h` the footer
+  // <main>'s `::after` is that room; app.css sizes it from the `--footer-h` the footer
   // publishes and lays the footer back over it with an equal negative margin,
   // so the document is not one pixel taller. (`padding-bottom` on <main> would
   // NOT do: a sticky box is held inside the content box.)
-  //
-  // The spacer is a SIBLING, never a child: inside the band it would be part
-  // of the sticky box and give it no travel at all.
   //
   // `overflow-clip`, not `overflow-hidden`: the band clips its own photo
   // either way, but `clip` does not make it a scroll container.

@@ -9,12 +9,16 @@
   import { page } from "$app/state";
   import BrandButton from "$lib/components/BrandButton.svelte";
   import { OFFICE } from "$lib/office";
+  import { errorLabel } from "$lib/error-label";
   import { composeTitle } from "$lib/seo";
 
   const missing = $derived(page.status === 404);
-  const label = $derived(missing ? "Page not found" : "Something went wrong");
+  const label = $derived(errorLabel(page.status));
 </script>
 
+<!-- The layout names an error page too, og:title included, but it has already
+     rendered by the time a page throws on the server: then this is all that
+     titles the 500 and keeps it out of search. -->
 <svelte:head>
   <title>{composeTitle(label)}</title>
   <meta name="robots" content="noindex" />

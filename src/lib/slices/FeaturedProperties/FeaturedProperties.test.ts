@@ -10,7 +10,8 @@ import {
 } from "$lib/home-fixture";
 import { FEATURED_MAX } from "$lib/featured-properties";
 import { components } from "$lib/slices";
-import FeaturedProperties, { DISSOLVE, DWELL, TILT_DEG } from "./index.svelte";
+import FeaturedProperties, { TILT_DEG } from "./index.svelte";
+import { DISSOLVE, DWELL } from "$lib/motion";
 
 // jsdom resolves no stylesheet and has no `inert`, no layout and no animation
 // frames worth trusting: where the chrome SITS, that the slide turns, and that
@@ -300,7 +301,7 @@ describe("FeaturedProperties slice", () => {
     });
 
     it("under reduced motion a turn adds no transform and no transition, however long it is watched", async () => {
-      // app.css cuts every transition to 0.01ms under reduce, which would SNAP
+      // app.css cuts every transition to 0s under reduce, which would SNAP
       // a declared end scale and hold it, so the style must not be written at
       // all — and with it goes the photo's `will-change`: nothing drifts.
       motion(true);
@@ -491,7 +492,7 @@ describe("FeaturedProperties slice", () => {
       }
 
       // B — no transform and no transition at all, not `scale(1)`: nothing
-      // for app.css's 0.01ms transition-duration to snap to the end of,
+      // for app.css's 0s transition-duration to snap to the end of,
       // because there is no style.
       for (const photo of container.querySelectorAll("[data-featured-photo]"))
         expect(photo.getAttribute("style")).toBeNull();
@@ -508,7 +509,9 @@ describe("FeaturedProperties slice", () => {
       expect(region.style.opacity).not.toBe("0");
       const travel = /translateY\(([^)]*)\)/.exec(region.style.transform)?.[1] ?? "0";
       expect(parseFloat(travel), "no travel").toBe(0);
-      expect(region.style.transition).toBe("");
+      expect(region.style.cssText, "no reveal transition left on the card").not.toContain(
+        "transition",
+      );
     });
   });
 

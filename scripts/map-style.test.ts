@@ -24,10 +24,12 @@ import {
   DROP_LAYERS,
   DROP_SOURCES,
   expectedLiterals,
+  FLATTENED,
   HALO_ADDED,
   KEEP_AS_IS,
   literal,
   RECOLOUR,
+  retint,
   serialise,
   sortKeys,
 } from "./map-style.mjs";
@@ -253,6 +255,30 @@ describe("the committed map style", () => {
     it.each(KEEP_AS_IS)("keeps %s exactly as upstream draws it", (id) => {
       expect(byId.has(id)).toBe(true);
     });
+  });
+
+  // A pattern is a bitmap in OpenFreeMap's sprite, so its colours are outside
+  // this file and outside every colour check above it (#110).
+  it("paints no surface with a sprite bitmap", () => {
+    const patterned = style.layers
+      .filter((l: { paint?: object }) =>
+        Object.keys(l.paint ?? {}).some((p) => p.endsWith("-pattern")),
+      )
+      .map((l: { id: string }) => l.id);
+    expect(patterned).toEqual([]);
+    for (const id of FLATTENED) {
+      expect(byId.get(id)?.paint?.["fill-color"], id).toBe(literal(RECOLOUR[id]["fill-color"]));
+    }
+  });
+
+  it("stops if upstream no longer draws a flattened layer as a pattern", () => {
+    const upstream = {
+      sources: {},
+      layers: [{ id: "landcover_wetland", type: "fill", paint: { "fill-color": "#000000" } }],
+    };
+    expect(retint(upstream).problems).toContain(
+      "landcover_wetland: upstream has no fill-pattern to replace; FLATTENED is now a lie",
+    );
   });
 
   describe("the attribution", () => {

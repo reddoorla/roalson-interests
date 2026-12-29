@@ -148,7 +148,7 @@ describe("PropertyDetail", () => {
     const url = new URL(link.getAttribute("href")!);
     expect(url.origin + url.pathname).toBe("https://www.google.com/maps/@");
     expect(url.searchParams.get("basemap")).toBe("satellite");
-    expect(url.searchParams.get("center")).toBe("29.6572,-98.6297");
+    expect(url.searchParams.get("center")).toBe("29.6773878,-98.638346");
     expect(link.textContent).toContain("Google Maps, opens in a new tab");
   });
 
@@ -194,7 +194,7 @@ describe("PropertyDetail", () => {
           },
         }).container,
       ).getByRole("link", { name: /^Aerial Map/ }).textContent;
-    expect(labelFor("https://www.google.com/maps/place/29.6572,-98.6297")).toContain(
+    expect(labelFor("https://www.google.com/maps/place/29.6773878,-98.638346")).toContain(
       "Google Maps, opens in a new tab",
     );
     expect(labelFor("https://maps.app.goo.gl/abc123")).toContain("Google Maps, opens in a new tab");
