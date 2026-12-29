@@ -1,5 +1,5 @@
 {
-  // Type-checks the TypeScript under scripts/ — the tests of the seed, map and
+  // Type-checks the TypeScript under scripts/ — the tests of the map and
   // index scripts — which the root program (src/, tests/, vite.config.*) never
   // reaches (#168). Run by scripts/typecheck.test.ts, so `pnpm test` and CI's
   // unit step fail on a type error here: CI runs svelte-check against the ROOT

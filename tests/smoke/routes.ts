@@ -89,7 +89,7 @@ export const smokeRoutes: SmokeRoute[] = [
   // It names a uid, and that is a real coupling: this goes red if the client
   // unpublishes 25331 IH 10 West. That is the right kind of red — it says the
   // seeded content changed — but the fix is to point it at another published
-  // uid (`scripts/seed/listings.state.json` lists them), not to delete it.
+  // uid (the sitemap lists them), not to delete it.
   ...(isPlaceholderRepo
     ? []
     : [

@@ -235,7 +235,7 @@
                  other button has; the comp's own hover here is the component's
                  variants wired backwards. 20 apart in the revision (7091:652),
                  where the old band had 40. CMS order: PROPERTIES first, then
-                 CONTACT US, is the content's job (the seed and the fixture). -->
+                 CONTACT US, is the content's job (the fixture pins it). -->
             <div class="flex flex-wrap gap-5">
               {#each buttons as button, i (i)}
                 <BrandButton

@@ -14079,6 +14079,45 @@ What a visitor sees: nothing now. The caption and "at the site" show the next ti
 
 What a visitor sees: nothing. Lands on `staging`.
 
+## 2026-12-29: the seed loader is gone, and a cloud session has a setup script (#233, #208, #164)
+
+The operator chose to delete `scripts/seed/` rather than bring it up to date
+(2026-12-26, item 3 of the home base's `seven-small-setup-choices`). Its state
+files had lagged Prismic since 2026-09-22, and a later run would have staged the
+launch copy over what has been edited there since. Editing happens in Prismic.
+That also settles what was left of #208, a note inside one of the deleted files.
+
+Three tests read the folder as data, which is why this was not a plain delete.
+The old site's package URLs, by listing, are the one thing worth keeping: they
+moved to `tests/smoke/legacy-packages.json`, and swapping one uid in `PACKAGES`
+still turns `legacy-redirects.test.ts` red. The label rule lost its seed source
+and holds the other eight. `home-fixture.test.ts` is deleted: it only held the
+dev fixture to the seed's words, and there is no seed.
+
+`.claude/` is ignored here, so #164's setup script could never run as a session
+hook. It is `scripts/cloud-setup.sh`, run by hand once after cloning.
+`pnpm map:home` takes a browser from `CHROME_PATH`; a path that does not exist
+fails the run, and the container's own Chromium drew both frames.
+
+## 2026-12-29: the nine slices no page uses are gone from the code
+
+The operator's call (2026-12-23, Q45, reddoorla/reddoor-maintenance#1880): take
+them out of the editor's choices before Roalson edits its own site, and bring
+one back when it has a design. Checked in Prismic first: `home` is the only
+`page` document, it uses the other four, and no draft or release holds one of
+the nine. `Hero`, `MediaText`, `SectionGrid`, `RichText`, `TextColumns`,
+`Accordion`, `LeadText`, `Testimonial` and `CtaBanner` go, with the CSS only
+they used and their demos on `/dev/a11y-fixtures`.
+
+**Their models are still in Prismic, and that needs a hand after the
+promotion.** The CI push writes the shorter list of choices but never deletes a
+model, and the fleet's nightly sync writes a model only Prismic holds back into
+the repo as a PR. So the nine come back as a PR each night until the operator
+deletes them in Prismic.
+
+`page-load.test.ts` used `CtaBanner` to show that links get an address. It now
+reads the address off the page data; it still fails without `withDocumentLinks`.
+
 ## 2026-12-29: The photo band grows with the window, and the chosen listing keeps its pin (#37, #288)
 
 **The band jumped (#37).** It was 240px tall at every width up to 1023 and 800 at 1024, so a tablet showed a thin strip of the photo. It now grows in a straight line between the two: 472 at 768, 557 at 900, 636 at 1024, and 800 from 1280. The operator chose this on 2026-12-26. At 390 and at 1280 nothing changes. The photo itself is final too, so #37 closes.
