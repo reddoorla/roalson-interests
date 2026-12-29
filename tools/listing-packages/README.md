@@ -189,6 +189,11 @@ logo still finds a place, since one that moves off its name's spot can free room
 and so was left off, now tries its logo too, with no allowance for roads, and gets its dot back if
 it fits.
 
+Since 2026-12-29 (#455), when the spot at the end of the business's old name needs a leader line, the spots
+beside the dot that need none come first. When that spot needs no line but the logo does not fit there,
+or the business had no name on the map, the older order stands, so a fixed spot with a line can still
+beat a free spot beside the dot.
+
 Last of all, a logo may sit out along a horizontal leader line from its dot, 60 to 200 px out, 4 px
 apart, right before left at each distance (Erik, 2026-11-16 3:00pm PT: "make the lines go horizontal
 until they get to open space"). The logo stays clear of everything any spot must. Its line, like every
@@ -198,7 +203,8 @@ cross the business's own name, which the logo replaces. `boxes.json` records wha
 `segs`), and the checks below fail on anything but the site where `siteLine` allows it. Such a logo records
 `via: 'line'`. Ross at Dove Canyon, Walmart at 11714 Perrin Beitel, H-E-B and Tuff Shed at 5930
 Bandera, NAPA at IH 10 at Scenic Loop, the Children's Hospital at 402 W. Nueva and Love's at IH 10 at
-87 placed this way when measured on 2026-11-16 (Ross takes a nearer spot since 2026-12-29). A listing with `logo_line_across_site: true` in
+87 placed this way when measured on 2026-11-16 (Ross, Walmart at Perrin Beitel, Tuff Shed and the Children's Hospital take nearer spots since
+2026-12-29). A listing with `logo_line_across_site: true` in
 `geo/sites.json` (passed to the traffic job as `siteLine`) lets a horizontal line cross the site
 (its fill and outline); no other logo's line may, and no logo box may touch the site. (Label lines keep
 the older rule: they avoid the site where they can, and are not checked against symbols.) Only IH 10 at 87 has it, where Love's dot is inside
