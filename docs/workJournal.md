@@ -14078,3 +14078,15 @@ What a visitor sees: nothing now. The caption and "at the site" show the next ti
 **The strict map-only test had drifted from its map (#359, #374).** Its crowded list added Whataburger to an entry that already had it. And the case #359 proposed, one station pinned twice, now finds room for both labels, so the test pins it 14 times.
 
 What a visitor sees: nothing. Lands on `staging`.
+
+## 2026-12-29 — The map renderer fails loudly and keeps marks apart (`claude/issue-cleanup-map-renderer`)
+
+**A map that lost data was stamped as good (#292).** MapLibre draws on without a tile or an icon and says so only in an `error` event nobody read. Now any such failure stops that map and keeps the old image. Belief corrected on contact: missing glyphs raise no event at all. MapLibre quietly draws the road names in a local font, so the page's own network failures are read for those. A hung job stops after 25 minutes, and an imagery request that outlives its map is no longer charged to the next one.
+
+**Two pages quoted a count their map did not show (#292).** The map leaves a count off when it has no room, and the facts under it quoted it anyway: 175,000 at 402 W. Nueva and 14,330 at Kingsville, each the nearest one. `pkg.py` now reads the map's own record.
+
+**Placement (#294, #366, #368, #373, #376), measured on the 26 traffic maps and 23 aerials.** Ten traffic maps change. Two gain a logo in place of a name (El Merkadito at 101 W. Commerce and 402 W. Nueva), one label comes off the site (IH 10 at FM 1518), and the rest are logos moving to a nearer or clearer spot. Two aerials move an intersection label; at Loop 1604 and 181 it had hidden a third of the frontage. One line caused nearly every logo move: a leader line may now cross its own business's name, which the logo replaces anyway. Keeping lines off logo outlines and reserving the scale bar and credit moved nothing.
+
+**Tried and changed.** The first version of #368's air moved Costco and Walmart at Dove Canyon, which Erik approved with a dot 0.5 px away. Those logos are now marked `tight` and keep the rules they were approved under. #294 also asks to drop or shift dots near the pin; that would remove marks Erik approved, so it is a question for him, not built.
+
+What a visitor sees: nothing now. The live PDFs are finished; these rules apply the next time a package is rebuilt. Lands on `staging`.

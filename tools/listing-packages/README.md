@@ -59,6 +59,8 @@ Chromium must also trust the egress proxy CA (`~/.pki/nssdb`, see issue #164).
 4. `make_jobs.py`, then `maps.mjs`: every map, into `maps/<uid>/`. A map is skipped only when
    its job spec matches the one stored beside it (`<map>.job.json`), so moving a pin re-renders
    that site's maps. The map style is not part of the spec: after a style change, pass `--force`.
+   A map that could not load a tile, a glyph or an icon, or takes more than 25 minutes
+   (`MAP_JOB_MINUTES`), fails and keeps the old image (`python3 build/test_map_failures.py`).
    The TxDOT and FEMA caches in `geo/traffic/` and `geo/flood/` are keyed by the query point.
    A query that fails four times, or is cut off at the server's limit, stops the build and caches
    nothing (`lib/arcgis.py`). So does a site that FEMA's A, V and X zones do not cover: FEMA maps Zone X
@@ -158,9 +160,15 @@ any logo on any of the 25 maps (measured 2026-11-12). Secondary and tertiary roa
 2026-11-16 (option B of reddoor-workspace
 `decisions/2026-11-16-1835-roalson-logo-placement-relax-which-protection.md`): with them
 protected, Walmart, Costco or Whataburger had a logo on 7 of the 15 maps that list one; without, 12. The rule matches `road_`, `bridge_` and `tunnel_secondary_tertiary` and their casings, which are
-the same roads. Secondary and tertiary ramps (`road_link`) stay protected, except on a bridge: the
-style's `bridge_link` never draws, so such a ramp draws as `bridge_secondary_tertiary` and a logo may
-cover it.
+the same roads. Secondary and tertiary ramps stay protected, on a bridge too since 2026-12-29 (#366). Since then
+a minor street may be covered on a bridge as anywhere else.
+
+Since 2026-12-29 labels and their lines keep off the site wherever another spot is free (#294), a logo keeps
+1 px of clear air between its outline and any dot (#368) and any leader line (#376), and nothing lies on the
+scale bar, the legend, the credit or the north arrow (#373). A logo in `build/logo-check-approved.json` is
+marked `tight` in its job and keeps the rules Erik approved it under. `python3 build/test_map_places.py` checks all
+of it on real maps and on nine crowded ones. The facts under a map quote only counts the map shows
+(`counts` in `<map>.boxes.json`, #292).
 
 Logos are 22 px tall since 2026-11-16 (option C, Erik's pick; they were 28 px until then).
 `build/logo-sizes.json` holds that default and Erik's scales, each with a `why` quoting him:
@@ -188,10 +196,10 @@ cross the business's own name, which the logo replaces. `boxes.json` records wha
 `segs`), and the checks below fail on anything but the site where `siteLine` allows it. Such a logo records
 `via: 'line'`. Ross at Dove Canyon, Walmart at 11714 Perrin Beitel, H-E-B and Tuff Shed at 5930
 Bandera, NAPA at IH 10 at Scenic Loop, the Children's Hospital at 402 W. Nueva and Love's at IH 10 at
-87 place this way (measured 2026-11-16). A listing with `logo_line_across_site: true` in
+87 placed this way when measured on 2026-11-16 (Ross takes a nearer spot since 2026-12-29). A listing with `logo_line_across_site: true` in
 `geo/sites.json` (passed to the traffic job as `siteLine`) lets a horizontal line cross the site
 (its fill and outline); no other logo's line may, and no logo box may touch the site. (Label lines keep
-the older rule and are not checked against the site or symbols.) Only IH 10 at 87 has it, where Love's dot is inside
+the older rule: they avoid the site where they can, and are not checked against symbols.) Only IH 10 at 87 has it, where Love's dot is inside
 the site (the operator, 2026-11-16).
 
 With no room anywhere the business keeps its name (`logo … (no room; name kept)` in the
