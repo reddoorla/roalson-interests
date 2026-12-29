@@ -3,10 +3,11 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync, rmSync 
 import { createHash } from 'node:crypto';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { owner } from './tilejob.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // Part of every map's stamp, so a change to this renderer re-renders every map (review round 2).
-const RENDERER = createHash('sha1').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex').slice(0, 12);
+const RENDERER = ['maps.mjs', 'tilejob.mjs'].reduce((h, f) => h.update(readFileSync(join(HERE, f))), createHash('sha1')).digest('hex').slice(0, 12);
 const STYLE_PATH = existsSync(join(HERE, 'map-style.json')) ? join(HERE, 'map-style.json') : join(HERE, '../../../static/map-style.json');
 const BRAND = JSON.parse(readFileSync(STYLE_PATH, 'utf8'));
 const MAPLIBRE_JS = join(HERE, 'node_modules/maplibre-gl/dist/maplibre-gl.js');
@@ -21,6 +22,9 @@ const LOGO_PX = 22;
 // How far out a logo may sit along a horizontal leader line (2026-11-16, Erik's "lines go horizontal
 // until they get to open space"), in CSS px from its dot, on a 672 px map.
 const LINE_MAX = 200;
+// A render that takes longer than this has hung (#292): the slowest, an aerial map from an empty tile cache,
+// took 2 minutes on 2026-12-29, and one imagery tile gives up by itself after at most 18.
+const JOB_MINUTES = Number(process.env.MAP_JOB_MINUTES ?? 25);
 const GARNET = '#652323';
 const DUST = '#E8E1D1';
 
@@ -105,7 +109,7 @@ function pageHtml(job) {
   </style></head><body><div id="map"></div></body></html>`;
 }
 
-async function render(page, job) {
+async function render(page, job, run) {
   const logos = {};
   for (const b of job.businesses ?? []) {
     if (b.logo && !logos[b.logo]) logos[b.logo] = 'data:image/png;base64,' + readFileSync(resolve(HERE, '..', b.logo)).toString('base64');
@@ -115,14 +119,18 @@ async function render(page, job) {
   await page.addScriptTag({ path: MAPLIBRE_JS });
   const style = job.kind === 'brand' ? brandStyle({ pois: !!job.pois }) : aerialStyle({ labels: job.labels !== false, tile256: !!job.tile256 });
   const ok = await page.evaluate(async (args) => {
-    const { job, style, GARNET, DUST, logos, LOGO_PX, LINE_MAX } = args;
+    const { job, style, GARNET, DUST, logos, LOGO_PX, LINE_MAX, runId } = args;
     await document.fonts.ready;
     const maplibregl = window.maplibregl;
     const map = new maplibregl.Map({
       container: 'map', style, interactive: false, attributionControl: false, fadeDuration: 0,
       canvasContextAttributes: { preserveDrawingBuffer: true, antialias: true },
       center: [job.center[1], job.center[0]], zoom: job.zoom ?? 12, pixelRatio: job.dpr,
+      transformRequest: (url) => ({ url: /\/exportImage\?/.test(url) ? `${url}&mapjob=${runId}` : url }),
     });
+    // A tile, glyph, sprite or source that did not load (#292): the map draws without it and says so only here.
+    // The console carries it out at once, since a map with no source never finishes loading.
+    map.on('error', (e) => console.error(`mapfail ${runId} ${e.error?.message ?? 'unknown'}`));
     window.__map = map;
     await new Promise((res) => map.once('load', res));
     if (job.bounds) {
@@ -289,6 +297,9 @@ async function render(page, job) {
       return { r, pt };
     });
     const dropped = [];
+    // Which counts the map shows: pkg.py quotes only those under it (#292). By station, not by quantity: IH 10 at
+    // 87 has two of 30,425.
+    const counts = [];
     for (const { r, pt } of xrefs) {
       const el = document.createElement('div'); el.className = 'ref'; el.textContent = r.label;
       if (!place(el, pt)) dropped.push(`intersection ${r.label}`);
@@ -298,7 +309,9 @@ async function render(page, job) {
       el.innerHTML = `<b></b><span></span>`;
       el.querySelector('b').textContent = t.qty;
       el.querySelector('span').textContent = t.road;
-      if (!place(el, map.project([t.lon, t.lat]))) { dropped.push(`count ${t.qty}`); countDots.get(t).remove(); }
+      const drawn = !!place(el, map.project([t.lon, t.lat]));
+      counts.push({ lat: t.lat, lon: t.lon, qty: t.qty, drawn });
+      if (!drawn) { dropped.push(`count ${t.qty}`); countDots.get(t).remove(); }
     }
     // The parts of rectangle a that lie outside rectangle o, as up to four rectangles.
     const outside = (a, o) => {
@@ -605,18 +618,20 @@ async function render(page, job) {
       }
     }
     const root = document.body;
+    let scale = null;
     if (job.scale) {
       const c = map.getCenter();
       const mpp = 78271.51696 * Math.cos(c.lat * Math.PI / 180) / Math.pow(2, map.getZoom());
       const ft = mpp * 3.28084;
       const target = 110 * ft;
-      const nice = [50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 26400, 52800, 105600, 264000, 528000];
+      const nice = [50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 5280, 10560, 26400, 52800, 105600, 264000, 528000];
       let v = nice[0]; for (const x of nice) if (x <= target) v = x;
       const px = v / ft;
       const label = v >= 5280 ? `${+(v / 5280).toFixed(2)} MI` : `${v.toLocaleString()} FT`;
       const s = document.createElement('div'); s.className = 'scale';
       s.innerHTML = `<div>${label}</div><div class="bar" style="width:${px}px"></div>`;
       root.appendChild(s);
+      scale = label;
     }
     if (job.legend) {
       const l = document.createElement('div'); l.className = 'legend'; l.innerHTML = job.legend; root.appendChild(l);
@@ -627,8 +642,8 @@ async function render(page, job) {
     await new Promise((res) => { if (map.loaded() && map.areTilesLoaded()) res(); else map.once('idle', res); });
     await new Promise((res) => setTimeout(res, 400));
     await new Promise((res) => { if (map.areTilesLoaded()) res(); else map.once('idle', res); });
-    return { zoom: map.getZoom(), center: map.getCenter(), dropped, boxes: out, marks, segs };
-  }, { job, style, GARNET, DUST, logos, LOGO_PX, LINE_MAX });
+    return { zoom: map.getZoom(), center: map.getCenter(), dropped, boxes: out, marks, segs, scale, counts };
+  }, { job, style, GARNET, DUST, logos, LOGO_PX, LINE_MAX, runId: run.id });
   mkdirSync(dirname(job.out), { recursive: true });
   if (job.heightPx) {
     // A map-only site (geo/map-only.json) matches the pixel size of a map Erik made elsewhere, so
@@ -658,12 +673,13 @@ async function render(page, job) {
 const TILECACHE = join(HERE, '..', 'tilecache', 'naip');
 mkdirSync(TILECACHE, { recursive: true });
 let currentJob = null;
+let runs = 0;
 
 const isJpeg = (b) => b.length > 4 && b[0] === 0xff && b[1] === 0xd8 && b.subarray(-128).includes(Buffer.from([0xff, 0xd9]));
 
 async function cachedNaip(route) {
-  const job = currentJob;
-  const url = route.request().url();
+  const { url, run: job } = owner(route.request().url(), currentJob);
+  if (!job) return route.abort().catch(() => {});
   const file = join(TILECACHE, createHash('sha1').update(url).digest('hex') + '.jpg');
   if (process.env.NAIP_FAIL && new RegExp(process.env.NAIP_FAIL).test(url)) {
     if (job && job === currentJob) job.failures++;
@@ -677,7 +693,7 @@ async function cachedNaip(route) {
     if (attempt > 1) await new Promise((res) => setTimeout(res, [0, 0, 5000, 15000, 30000, 60000, 60000][attempt]));
     if (job !== currentJob) return route.abort().catch(() => {});
     try {
-      const res = await route.fetch({ timeout: 150000 });
+      const res = await route.fetch({ url, timeout: 150000 });
       const body = await res.body();
       if (res.status() === 200 && isJpeg(body)) {
         const tmp = `${file}.${process.pid}.tmp`;
@@ -708,13 +724,31 @@ const contexts = {};
 async function freshPage(d) {
   const p = await contexts[d].newPage();
   p.on('pageerror', (e) => console.error('pageerror', e.message));
+  p.on('console', (m) => {
+    const [, id, why] = m.text().match(/^mapfail (\d+) (.*)/s) ?? [];
+    if (currentJob && id === String(currentJob.id)) currentJob.error ??= why;
+  });
+  // MapLibre raises no error for missing glyphs: it draws the road names in a local font instead (2026-12-29). A
+  // request the page itself cancels, as when the next job replaces it, is not a failure.
+  const glyphs = (r, why) => { if (currentJob && /\/fonts\/.*\.pbf/.test(r.url())) currentJob.error ??= `${why}: ${r.url()}`; };
+  p.on('requestfailed', (r) => { if (r.failure()?.errorText !== 'net::ERR_ABORTED') glyphs(r, r.failure()?.errorText); });
+  p.on('response', (r) => { if (r.status() >= 400) glyphs(r.request(), r.status()); });
   return p;
 }
 for (const d of dprs) {
   contexts[d] = await browser.newContext({ deviceScaleFactor: d });
   await contexts[d].route(/imagery\.nationalmap\.gov\/.*exportImage/, cachedNaip);
+  // For test_map_failures.py: requests that fail, and requests that are never answered.
+  if (process.env.MAP_FAIL) await contexts[d].route(new RegExp(process.env.MAP_FAIL), (r) => r.abort());
+  if (process.env.MAP_HANG) await contexts[d].route(new RegExp(process.env.MAP_HANG), () => {});
   pages[d] = await freshPage(d);
 }
+// What stopped a run, or null. The previous image is kept and nothing is stamped, so the next run re-renders it.
+const KEPT = 'the previous image is kept and nothing is stamped, so the next run re-renders it';
+const stopped = (run) =>
+  run.failures ? `${run.failures} imagery tiles failed; ${KEPT}`
+  : run.error ? `the map could not load part of its data (${run.error.slice(0, 200)}); ${KEPT}`
+  : Date.now() - run.start > JOB_MINUTES * 60000 ? `no map after ${JOB_MINUTES} minutes; ${KEPT}` : null;
 for (const job of jobs) {
   job.dpr = job.dpr ?? 3;
   const stamp = `${job.out}.job.json`;
@@ -722,30 +756,33 @@ for (const job of jobs) {
   if (!force && existsSync(job.out) && existsSync(stamp) && readFileSync(stamp, 'utf8') === spec) { console.log('skip', job.out); continue; }
   const t = Date.now();
   rmSync(stamp, { force: true });
-  const run = { failures: 0 };
+  const run = { id: ++runs, failures: 0, error: null, start: t };
+  let rendering;
   currentJob = run;
   job.tmp = `${job.out}.${process.pid}.tmp${job.out.endsWith('.png') ? '.png' : '.jpg'}`;
   try {
-    const rendering = render(pages[job.dpr], job);
+    rendering = render(pages[job.dpr], job, run);
     rendering.catch(() => {});
-    const r = await Promise.race([rendering, new Promise((_, rej) => { run.watch = setInterval(() => run.failures && rej(new Error(`${run.failures} imagery tiles failed; the previous image is kept and nothing is stamped, so the next run re-renders it`)), 1000); })]);
+    const r = await Promise.race([rendering, new Promise((_, rej) => { run.watch = setInterval(() => stopped(run) && rej(new Error(stopped(run))), 1000); })]);
     if (r.dropped.length) console.error('dropped', job.out, r.dropped.join('; '));
     if (r.dropped.some((x) => x.startsWith('intersection '))) throw new Error(`no room for ${r.dropped.join('; ')}; nothing is stamped`);
     // A map-only site (geo/map-only.json) replaces a map whose counts Erik's facts row quotes, and lists
     // exactly the businesses it shows, so a count or business with no room stops it too.
     if (job.strict && r.dropped.some((x) => x.startsWith('count ') || x.startsWith('business '))) throw new Error(`map-only map has no room for ${r.dropped.join('; ')}; nothing is stamped`);
-    if (run.failures) throw new Error(`${run.failures} imagery tiles failed; the previous image is kept and nothing is stamped, so the next run re-renders it`);
+    if (stopped(run)) throw new Error(stopped(run));
     // No default for segs (review round 4, 2026-11-17): a record written without it must fail the checks,
     // not pass them as a map with no leader lines. Checked before the rename, so the previous image is kept.
     if (job.businesses && !Array.isArray(r.segs)) throw new Error(`${job.out}: render() returned no segs; nothing is stamped`);
     renameSync(job.tmp, job.out);
-    if (job.businesses) writeFileSync(`${job.out}.boxes.json`, JSON.stringify({ width: job.width, height: job.height, ...(job.heightPx ? { heightPx: job.heightPx } : {}), dpr: job.dpr, businesses: r.boxes, dropped: r.dropped, marks: r.marks, segs: r.segs, siteLine: !!job.siteLine }, null, 1));
+    if (job.businesses) writeFileSync(`${job.out}.boxes.json`, JSON.stringify({ width: job.width, height: job.height, ...(job.heightPx ? { heightPx: job.heightPx } : {}), dpr: job.dpr, businesses: r.boxes, dropped: r.dropped, marks: r.marks, segs: r.segs, siteLine: !!job.siteLine, counts: r.counts }, null, 1));
     writeFileSync(stamp, spec);
-    console.log('ok', job.out, `z=${r.zoom.toFixed(2)}`, `${Date.now() - t}ms`);
+    console.log('ok', job.out, `z=${r.zoom.toFixed(2)}`, `scale=${r.scale ?? '-'}`, `${Date.now() - t}ms`);
   } catch (e) {
     console.error('FAIL', job.out, e.message);
     process.exitCode = 1;
     await pages[job.dpr].close().catch(() => {});
+    // The render this job gave up on can still be writing its temporary file (#292); it ends when its page does.
+    await rendering?.catch(() => {});
     pages[job.dpr] = await freshPage(job.dpr);
   } finally {
     clearInterval(run.watch);

@@ -3,7 +3,8 @@
 usage: python3 build/test_packages.py
 
   P  pkg.build, with the images stubbed: the traffic caption says the specification pages quote counts only
-     where they do; a count under 0.05 mi from the site reads "at the site", never "0.0 mi from site".
+     where they do; a count under 0.05 mi from the site reads "at the site", never "0.0 mi from site"; a
+     count the map had no room for is not quoted, and a map with no record of its counts stops the build.
   S  showcase.py claims no survey, since no package carries one.
   I  lib/intersection.py: a crossing with a motorway or trunk sorts before one between two primary roads,
      and an exit number (a motorway junction's point, not a line) is never a road.
@@ -39,6 +40,8 @@ def stops(f):
 
 def pages():
     pkg.img_uri = lambda *a, **k: ''
+    real, shown = pkg.on_map, {'hide': set()}
+    pkg.on_map = lambda st, jpg: [t for t in st if (t['lat'], t['lon']) not in shown['hide']]
     # Read by hand from data/*.json (2026-12-29): these four give no count on their spec pages (5001 Walzem only
     # says "High traffic counts"), and the last two have no original package.
     silent = {'101-w-commerce-street', '5001-walzem-road', 'st-marys-at-martin-river-walk', 'urban-loop-road', 'hwy-46-and-coughran-road', 'ih-10-and-fm-1518'}
@@ -53,6 +56,17 @@ def pages():
             facts = re.findall(r'<div class="fk">(.*?)</div>.*?font-size:9.5px">(.*?)</span>', doc)
             check(facts and facts[0][1].startswith('at the site · ') and '0.0 mi' not in doc, f"P. St. Mary's 6,017 count, 78 m away, reads at the site ({facts})")
             check(len(facts) > 1 and re.match(r'0\.\d mi from site · ', facts[1][1]), f'P. control: a count farther out keeps its distance ({facts[1:2]})')
+    nueva = '402-w-nueva-street'
+    st = json.load(open(os.path.join(ROOT, 'geo', 'meta.json')))[nueva]['traffic']
+    with tempfile.TemporaryDirectory() as t:
+        jpg, quoted = os.path.join(t, 'traffic.jpg'), lambda: '175,000 vehicles' in pkg.build(nueva, {})[0]
+        json.dump({'counts': [{'lat': x['lat'], 'lon': x['lon'], 'qty': '1', 'drawn': x['qty'] != 175000} for x in st]}, open(jpg + '.boxes.json', 'w'))
+        left = real(st, jpg)
+        before = quoted()
+        pkg.on_map = lambda s, _: real(s, jpg)
+        check(before and not quoted() and len(left) == len(st) - 1, "P. a count the map had no room for is not quoted under it (402 W. Nueva's 175,000)")
+        json.dump({'dropped': []}, open(jpg + '.boxes.json', 'w'))
+        check('run build/maps.mjs again' in (stops(lambda: real(st, jpg)) or ''), 'P. a map with no record of its counts stops the build')
     wrong = sorted(u for u in said if said[u] != (u not in silent))
     check(not wrong and len(said) == 25, f'P. the caption claims quoted counts on {sum(said.values())} of {len(said)} listings, all but the {len(silent)} that quote none (wrong on {wrong})')
 
