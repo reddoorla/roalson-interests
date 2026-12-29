@@ -151,7 +151,8 @@ def main():
     check(len(worst) == 3 and max(worst) <= 1.0, f"7. each count dot is where the entry's frame puts its station (off by {[round(w, 2) for w in worst]} px)")
 
     check(j.get('strict') is True, f"8. the map-only job is strict ({j.get('strict')})")
-    crowded = map_only.jobs(UID, dict(entry, businesses=entry['businesses'][:1] + ['Whataburger'] + entry['businesses'][1:], business_limit=5), outdir=tmp)[0]
+    names = [entry['businesses'][0], 'Whataburger', *(n for n in entry['businesses'][1:] if n != 'Whataburger')]
+    crowded = map_only.jobs(UID, dict(entry, businesses=names, business_limit=5), outdir=tmp)[0]
     # Names only: since option C (22 px logos) and the horizontal leader lines (2026-11-16), Whataburger's
     # logo finds room on this map where its name has none, so with logos the map is no longer crowded.
     # The rule under test is about a business with no room at all.

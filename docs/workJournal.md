@@ -14054,3 +14054,17 @@ Known-good: with these changes all 101 map jobs and all 25 flood sentences are i
 Also found: the README's `npm i` line, run in `build/` on a fresh checkout, climbs to the site root and rewrites the site's `package.json` (it moved `maplibre-gl` from 6 to 5). It happened here, was reverted, and the line now makes `build/package.json` first.
 
 What a visitor sees: nothing. Lands on `staging`.
+
+## 2026-12-29 — What a package page claims, and a map swap that leaves nothing behind (`claude/issue-cleanup-pkg-pdf`)
+
+**The traffic caption claimed a quote four packages do not have.** "The specification pages quote the counts in the original package" printed on every package with original pages. #292 named two where it is false, 101 W Commerce and Urban Loop. Reading all 25 by hand found St. Mary's, and 5001 Walzem, which says only "High traffic counts". The rule looks for a number of vehicles, not the word traffic: the wording varies ("10,340 vehicles on Hwy 46" has no "per day").
+
+**`replace_image` was the source of the clutter it was working around (#367).** PyMuPDF inserts a second image and blanks its draw call, so each swap added an image and a content stream. On the live 5001 Walzem PDF a swap went from 4 listed images and 6 streams to 5 and 7, and 4.69 to 5.26 MB; writing the JPEG into the image in place keeps 4 and 6, at 4.68 MB. The first version left out the sRGB profile MuPDF attaches. The pixels were identical and the swap's own proof still refused it, which was right: the file would have lost its colour tag.
+
+**A swap now asks what today's inputs would draw (#385).** Comparing only the forced logo's `at` was the narrow fix. The stamp already holds the whole job, so it is compared with the job the build would make now, and any changed input refuses the swap by name. The first version compared the output path too, so a moved folder made every map stale; an unmutated control run in a copy found that.
+
+**Shared resources are not a shared drawing (#368, second half).** A page that lists the map but does not draw it no longer blocks a swap.
+
+Also: a count under 0.05 mi reads "at the site"; an exit number no longer gives a road of that number the motorway's class; two featured names that read as one stop the build; a truncated logo stops it (#375); and `all.sh` stops its other map processes when one fails. The test for that last one first reported the fix as broken, because a killed orphan stays a zombie here and `kill -0` calls it alive.
+
+What a visitor sees: nothing now. The caption and "at the site" show the next time a package is rebuilt. Lands on `staging`.

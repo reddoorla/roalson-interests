@@ -62,7 +62,7 @@ def main(facts):
 <li><b>New traffic exhibit</b> with TxDOT's latest counts at the stations nearest each site.</li>
 <li><b>New FEMA flood exhibit</b> with a plain-language finding for each site.</li>
 </ul></div><div><h3>Cleaned up along the way</h3><ul>
-<li>Surveys, site plans and floor plans carried over at full resolution. Landscape drawings get landscape pages.</li>
+<li>Site plans and floor plans carried over at full resolution. Landscape drawings get landscape pages.</li>
 <li>Current office address on every disclosure page. Wrong broker emails corrected.</li>
 <li>A QR code on each package linking to the listing on the new website.</li>
 <li>The TREC Information About Brokerage Services form is appended exactly as published.</li>
