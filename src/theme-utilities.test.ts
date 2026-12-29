@@ -20,12 +20,6 @@ import { animateIn } from "$lib/actions/animateIn";
 const ROOT = process.cwd();
 const CSS = readFileSync(resolve(ROOT, "src/app.css"), "utf8");
 
-/** Spelled like a utility and emitting nothing, on purpose. */
-const HOOKS: Record<string, string> = {
-  "mt-copy":
-    "MediaText's copy-column hook, twin of `.mt-media`; `mt-` is the slice, not margin-top",
-};
-
 function* files(dir: string, re: RegExp): Generator<string> {
   for (const entry of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
     const rel = `${dir}/${entry.name}`;
@@ -138,7 +132,7 @@ describe("classes the markup spells", () => {
     const dead = [...spelled]
       .filter(([cls]) => !literally(selector(cls)).test(css))
       .filter(([cls]) => !literally(selector(cls)).test(styles))
-      .filter(([cls]) => !(cls in HOOKS) && knownRoot(cls))
+      .filter(([cls]) => knownRoot(cls))
       .map(([cls, rel]) => `${cls} (${rel})`);
     expect(dead).toEqual([]);
   });

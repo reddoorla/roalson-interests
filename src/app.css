@@ -350,24 +350,6 @@
   letter-spacing: 0;
 }
 
-/* Layout hooks shared by the hand-authored slices (`.mt-media`, `.hero-band`,
-   `.richtext-block`). Site-neutral; per-project type and colour come from the
-   @theme tokens above. */
-
-/* Editorial media_text rows alternate the image side down the page —
-   `nth-child(… of S)` counts only media_text sections among the slice zone's
-   children. Outside @layer base so it wins over the component's grid order. */
-main :nth-child(even of section[data-slice-type="media_text"]) .mt-media {
-  order: -1;
-}
-
-/* The opening hero gets the full-viewport treatment; interstitial heroes are
-   short bands. The manifest also sets this when it captures height: 100vh, so
-   this is a floor for the first hero when a site ships without a manifest. */
-main > section.hero-band:first-child {
-  min-height: 100vh;
-}
-
 /* THE GROUND PAST THE FOOT OF THE DOCUMENT — sand, the same on every route,
    because the footer is the last band everywhere and its foot is `bg-light`
    on all of them.
@@ -567,11 +549,6 @@ html:not([data-hydrated]) a:has(> [data-nav-wordmark="gated"]) {
     background: var(--color-primary);
     box-shadow: 0 0 0 6px var(--color-primary);
   }
-}
-
-/* Multi-paragraph rich_text wants vertical rhythm between paragraphs. */
-.richtext-block p + p {
-  margin-top: 1em;
 }
 
 /* Blur-up companion to $lib/components/Img.svelte. Outside @layer base so it

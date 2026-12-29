@@ -276,7 +276,8 @@
           {/if}
           {#if body}
             <!-- Body 1 on a 519 measure. The comp separates paragraphs with a
-                 blank LINE (24), not `.richtext-block`'s 1em (16). -->
+                 blank LINE (24), not the 1em (16) the removed `.richtext-block`
+                 rule gave paragraphs. -->
             <div
               data-partners-body
               class="t-body-1 max-w-[519px] text-primary [&_a]:underline [&_p+p]:mt-6"
