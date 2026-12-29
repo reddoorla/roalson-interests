@@ -1,5 +1,5 @@
-// Draws logos at random positions exactly as maps.mjs does, its own CSS included, and records their boxes as it
-// does: known-good maps for test_logos.py drawn().
+// Draws logos at given positions as maps.mjs does: its .biz.logo CSS is read from that file, and the image's two
+// limits are a copy of its rule. Known-good maps for test_logos.py drawn().
 // usage: node build/test/logo_grid.mjs <spec.json>, a list of { out, width, height, dpr, logos: [{ file, logo, l, t, h }] }
 import { chromium } from 'playwright-core';
 import { readFileSync, writeFileSync } from 'node:fs';

@@ -81,7 +81,8 @@ def swap(uid, src, out):
     # as new as the logo assignment in build/logos.json.
     if not os.path.exists(new + '.job.json') or os.path.getmtime(new) < os.path.getmtime(os.path.join(HERE, 'logos.json')):
         sys.exit(f'{uid}: {new} is unstamped or older than build/logos.json; run make_jobs.py and maps.mjs first')
-    renderer = hashlib.sha1(open(os.path.join(HERE, 'maps.mjs'), 'rb').read()).hexdigest()[:12]
+    # The same two files, in the same order, as RENDERER in maps.mjs.
+    renderer = hashlib.sha1(b''.join(open(os.path.join(HERE, f), 'rb').read() for f in ('maps.mjs', 'tilejob.mjs'))).hexdigest()[:12]
     if os.path.exists(new + '.job.json') and json.load(open(new + '.job.json')).get('renderer') != renderer:
         sys.exit(f'{uid}: {new} was drawn by another version of maps.mjs; render it again first')
     old = stale(json.load(open(new + '.job.json')), job_now(uid))
