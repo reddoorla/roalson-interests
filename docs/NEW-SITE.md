@@ -35,9 +35,8 @@ grep -rn "your-prismic-repo-name\|reddoor-wireframer\|<Site name>\|<Client>" \
 ### Fill-only brand colours
 
 **`--color-secondary` is a text token, whatever the brand calls it.** The
-template renders `text-secondary` in eight places a new site never touches: the
-footer copyright, `Field.svelte`'s description line, the eyebrows on LeadText,
-TextColumns and Testimonial, the testimonial role line, the contact intro and a
+template renders `text-secondary` in places a new site never touches: the
+footer copyright, `Field.svelte`'s description line, the contact intro and a
 dev fixture. Assigning a light brand tint to it therefore fails axe on every
 page that renders a footer — not in one place you can spot in review.
 

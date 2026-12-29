@@ -71,7 +71,7 @@ test("/dev/a11y-fixtures decodes every image it draws and logs no console error"
   ).toEqual([]);
   expect(
     images.filter((img) => img.src.includes("/dev/fixture-listing.jpg")).length,
-    "the hero, media, testimonial, profile and listing fixtures all draw the photo",
-  ).toBeGreaterThanOrEqual(15);
+    "the hero, media, profile and listing fixtures all draw the photo",
+  ).toBeGreaterThanOrEqual(14);
   expect(errors).toEqual([]);
 });

@@ -161,7 +161,7 @@ export const steadyMarkers = (map: Locator, what = "the map's markers", timeout 
   read(map, true, what, timeout);
 
 /** The marker a listing has to itself, or null when it is inside a group and has
- *  no pin of its own (issue #115). Never null merely because it was read early
+ *  no pin of its own (issue #115), which the active listing never is (#288). Never null merely because it was read early
  *  — see `placedMarkers`. */
 export const placedPin = async (map: Locator, id: string, what = id) =>
   (await placedMarkers(map, what)).markers.find((m) => m.id === id) ?? null;

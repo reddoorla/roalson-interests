@@ -1081,13 +1081,27 @@ describe("every other marker, while one is active", () => {
       points[1]!,
     ];
 
-    it("holding the active listing counts as the active one — it stays at 1", async () => {
-      const { view } = await booted({ points: clustered, active: "a" });
-      const cluster = view.container.querySelector("[data-map-cluster='2']");
-      expect(cluster, "premise: `a` and `c` are one disc").not.toBeNull();
-      expect(view.container.querySelector("[data-map-pin='a']"), "and `a` has no pin").toBeNull();
-      expect(opacityOf(cluster)).toBe(1);
-      expect(opacityOf(view.container.querySelector("[data-map-pin='b']"))).toBe(DIMMED_PIN_FILL);
+    // `d` too, so a disc is left once the active listing is out of it.
+    const three = [...clustered, { ...clustered[1]!, id: "d", lat: points[0]!.lat + 0.02 }];
+
+    // #288: a listing being read was folded into its disc, so nothing on the
+    // map was marked as the one selected.
+    it("never holds the active listing: it has its own marked pin beside the disc", async () => {
+      const { view } = await booted({ points: three, active: null });
+      expect(
+        view.container.querySelector("[data-map-cluster='3']"),
+        "premise: `a`, `c` and `d` are one disc",
+      ).not.toBeNull();
+      view.unmount();
+      engine.created.length = 0;
+      const { view: read } = await booted({ points: three, active: "a" });
+      const pin = read.container.querySelector("[data-map-pin='a']");
+      expect(pin?.hasAttribute("data-map-active")).toBe(true);
+      expect(opacityOf(pin)).toBe(1);
+      expect(opacityOf(read.container.querySelector("[data-map-cluster='2']"))).toBe(
+        DIMMED_MARKER_OPACITY,
+      );
+      expect(opacityOf(read.container.querySelector("[data-map-pin='b']"))).toBe(DIMMED_PIN_FILL);
     });
 
     it("that does not hold it is dimmed, to the value that keeps its count legible", async () => {
@@ -1100,12 +1114,15 @@ describe("every other marker, while one is active", () => {
 
     it("…and the same in the server's picture", async () => {
       const { container } = render(PropertyMap, {
-        props: { points: clustered, label: "Land", engine: "off", active: "c" },
+        props: { points: three, label: "Land", engine: "off", active: "c" },
       });
       await tick();
       const discs = [...container.querySelectorAll("[data-map-home-cluster='2']")];
-      expect(discs.length, "premise: the picture groups `a` and `c`").toBeGreaterThan(0);
-      for (const disc of discs) expect(opacityOf(disc)).toBe(1);
+      expect(discs.length, "premise: the picture groups `a` and `d`").toBeGreaterThan(0);
+      for (const disc of discs) expect(opacityOf(disc)).toBe(DIMMED_MARKER_OPACITY);
+      const pins = [...container.querySelectorAll("[data-map-home-pin='c']")];
+      expect(pins).toHaveLength(discs.length);
+      for (const pin of pins) expect(opacityOf(pin)).toBe(1);
       for (const pin of container.querySelectorAll("[data-map-home-pin='b']"))
         expect(opacityOf(pin)).toBe(DIMMED_PIN_FILL);
     });

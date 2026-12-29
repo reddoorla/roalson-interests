@@ -14099,6 +14099,31 @@ hook. It is `scripts/cloud-setup.sh`, run by hand once after cloning.
 `pnpm map:home` takes a browser from `CHROME_PATH`; a path that does not exist
 fails the run, and the container's own Chromium drew both frames.
 
+## 2026-12-29: the nine slices no page uses are gone from the code
+
+The operator's call (2026-12-23, Q45, reddoorla/reddoor-maintenance#1880): take
+them out of the editor's choices before Roalson edits its own site, and bring
+one back when it has a design. Checked in Prismic first: `home` is the only
+`page` document, it uses the other four, and no draft or release holds one of
+the nine. `Hero`, `MediaText`, `SectionGrid`, `RichText`, `TextColumns`,
+`Accordion`, `LeadText`, `Testimonial` and `CtaBanner` go, with the CSS only
+they used and their demos on `/dev/a11y-fixtures`.
+
+**Their models are still in Prismic, and that needs a hand after the
+promotion.** The CI push writes the shorter list of choices but never deletes a
+model, and the fleet's nightly sync writes a model only Prismic holds back into
+the repo as a PR. So the nine come back as a PR each night until the operator
+deletes them in Prismic.
+
+`page-load.test.ts` used `CtaBanner` to show that links get an address. It now
+reads the address off the page data; it still fails without `withDocumentLinks`.
+
+## 2026-12-29: The photo band grows with the window, and the chosen listing keeps its pin (#37, #288)
+
+**The band jumped (#37).** It was 240px tall at every width up to 1023 and 800 at 1024, so a tablet showed a thin strip of the photo. It now grows in a straight line between the two: 472 at 768, 557 at 900, 636 at 1024, and 800 from 1280. The operator chose this on 2026-12-26. At 390 and at 1280 nothing changes. The photo itself is final too, so #37 closes.
+
+**A selected listing could vanish into a numbered circle (#288).** The pins are grouped by distance, and the selected one was grouped with the rest, so picking a listing from the list could leave the map showing only "3". The selected listing now sits out of the grouping and always has its own marked pin beside the circle, which counts the others. Two tests held the old behaviour and were rewritten. Review found one gap this opened: a pressed pin folded back into a circle while the page scrolled to its card, because the cards it passed were each the selected one for a moment. The pressed pin is now kept out until the page arrives. Where only two listings are close, the circle is gone and the selected pin can cover the other; the operator accepted that overlap. The other half of #288, two pins at almost the same spot, is accepted as it is.
+
 ## 2026-12-29 — The map renderer fails loudly and keeps marks apart (`claude/issue-cleanup-map-renderer`)
 
 **A map that lost data was stamped as good (#292).** MapLibre draws on without a tile or an icon and says so only in an `error` event nobody read. Now any such failure stops that map and keeps the old image. Belief corrected on contact: missing glyphs raise no event at all. MapLibre quietly draws the road names in a local font, so the page's own network failures are read for those. The same goes for a map tile answered 404, which MapLibre takes for an empty one. A tile the server lost but answers 200 with nothing in it still cannot be told from an empty one. A hung job stops after 25 minutes, and an imagery request that outlives its map is no longer charged to the next one.
