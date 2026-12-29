@@ -67,6 +67,9 @@ Checks:
       a logo's own line ending inside its box, a line along the box's edge, and a record rounded from
       the drawn box; (round 5) a logo with no drawn box recorded, and two logos drawn on one spot; (round 6) two logos sharing
       one mark, and a logo with no mark beside a name label on its spot.
+  12. drawn() (#386): every logo in the renders above has its file's pixels at its recorded box. Controls on
+      Dove Canyon and Kingsville: a record 1 px off, a line across the logo, another logo's file and a blank
+      box each fail, for every logo there.
   9. In every render above, no logo overlaps a count or its dot, an intersection label or ring, the
      pin, another business's label, or any business dot: maps.mjs records each one's final box in
      boxes.json (`marks`), since they are HTML or a circle layer that `under` cannot see. No logo's
@@ -276,6 +279,7 @@ def ties(d):
         point (`pt`, recorded since #380) has its line in `segs` (X1), and every line in `segs` is one of
         those (nothing else draws a leader line);
       - every pin has its stem recorded, so the checks above see it;
+      - every logo and name has its own dot drawn, once (#388), and every business line is in `segs` once (#389);
       - no other dot (another business's, a count's, the pin's, an intersection ring) is within LOGO_NEAR
         of a logo box, nor closer to it than its own dot. A logo with a line is joined to its dot by it,
         so only the first applies to it. A logo with no line is within LOGO_NEAR of its own dot, so the
@@ -287,8 +291,8 @@ def ties(d):
     for i, b in enumerate(biz):
         if b.get('line'):
             hits = [k for k, sg in enumerate(segs) if same(sg, b['line'])]
-            if not hits:
-                out.append((i, 'line not in segs'))
+            if len(hits) != 1:
+                out.append((i, f'line in segs {len(hits)} times' if hits else 'line not in segs'))
             for k in hits:
                 owned[k] = True
     for m in marks:
@@ -319,6 +323,10 @@ def ties(d):
     for i, b in enumerate(biz):
         if not all(k in b for k in 'ltrb'):
             continue
+        # Its own dot, drawn (#388): near_dots() excuses a dot at `dot`, and nothing said one was there.
+        n = sum(m['kind'] == 'biz-dot' and math.hypot((m['l'] + m['r']) / 2 - b['dot'][0], (m['t'] + m['b']) / 2 - b['dot'][1]) < 0.5 for m in marks)
+        if n != 1:
+            out.append((i, f'its own dot drawn {n} times, not once'))
         # A name label too (review round 3): its record is the drawn box and its line was measured from the
         # offsetWidth box, so it gets the labels' 0.5 px of slack, and its line may end up to 1 px off the box.
         name = b['kind'] != 'logo'
@@ -334,6 +342,40 @@ def ties(d):
         for kind, name, od, closer, _ in near_dots(b, marks):
             who = f"{kind} {name}" if name else kind
             out.append((i, f"another dot ({who}) {'closer than its own' if closer else f'within {LOGO_NEAR} px'}"))
+    return out
+
+
+def drawn(pngs):
+    """{png: (business index, finding) pairs} for each logo whose pixels are not its file's (#386): moved, resized,
+    covered or another file. build/logo_sheet.mjs draws each file alone at its recorded box, in the same browser,
+    and the two are compared inside the box. Measured 2026-12-29 on all 26 maps: 70 of 70 logos differ in 0
+    pixels, and a logo 1 CSS px off or 5% larger in at least 680. Each is drawn at its recorded width and at
+    1/64 px less, the browser's layout unit: Costco at Dove Canyon needs the second."""
+    root = os.path.dirname(HERE)
+    out = {p: [] for p in pngs}
+    recs = {p: json.load(open(p + '.boxes.json')) for p in pngs}
+    with tempfile.TemporaryDirectory() as t:
+        sheets = []
+        for n, p in enumerate(pngs):
+            d = recs[p]
+            for k in (0, 1):
+                sheets.append({'out': os.path.join(t, f'{n}-{k}.png'), 'width': d['width'], 'height': d['height'], 'dpr': d['dpr'],
+                               'logos': [{'file': os.path.join(root, b['logo']), **{q: b[q] for q in 'ltb'}, 'r': b['r'] - k / 64} for b in d['businesses'] if b['kind'] == 'logo']})
+        spec = os.path.join(t, 'sheets.json')
+        json.dump(sheets, open(spec, 'w'))
+        subprocess.run(['node', os.path.join(HERE, 'logo_sheet.mjs'), spec], check=True)
+        px = lambda q: np.asarray(Image.open(q).convert('RGB')).astype(int)
+        for n, p in enumerate(pngs):
+            d, got = recs[p], px(p)
+            want = [px(os.path.join(t, f'{n}-{k}.png')) for k in (0, 1)]
+            for i, b in enumerate(d['businesses']):
+                if b['kind'] != 'logo':
+                    continue
+                y0, y1, x0, x1 = (int(round(v * d['dpr'])) for v in (b['t'] + 1, b['b'] - 1, b['l'] + 1, b['r'] - 1))
+                y1 = min(y1, got.shape[0])
+                off = min(int((np.abs(got[y0:y1, x0:x1] - w[y0:y1, x0:x1]).max(axis=2) > JITTER).sum()) for w in want)
+                if off > 40:
+                    out[p].append((i, f'not drawn as its file ({off} pixels differ)'))
     return out
 
 
@@ -480,6 +522,37 @@ def sizes():
         check(logo_px(lg('whataburger'), kv, sizes_path=bad) == 28, '10sizes. #381: the committed file, copied, still builds (control for the refusals above)')
 
 
+def pixel_controls(pngs, t):
+    """drawn() fails every logo of `pngs` when the map or its record is wrong in one of four ways."""
+    todo, made = {}, []
+    for p in pngs:
+        im, d = Image.open(p).convert('RGB'), json.load(open(p + '.boxes.json'))
+        L, k = [b for b in d['businesses'] if b['kind'] == 'logo'], d['dpr']
+        files = [b['logo'] for b in L]
+        for what in ('1 px off', 'a line across', 'blank', 'another file'):
+            m, r = im.copy(), json.loads(json.dumps(d))
+            R = [b for b in r['businesses'] if b['kind'] == 'logo']
+            for i, b in enumerate(L):
+                if what == '1 px off':
+                    R[i]['l'] += 1
+                    R[i]['r'] += 1
+                elif what == 'a line across':
+                    ImageDraw.Draw(m).line([b['l'] * k, b['t'] * k, b['r'] * k, b['b'] * k], fill=(101, 35, 35), width=3)
+                elif what == 'blank':
+                    m.paste((255, 255, 255), [round(b[q] * k) for q in 'ltrb'])
+                else:
+                    R[i]['logo'] = files[(i + 1) % len(files)]
+            q = os.path.join(t, f'px-{len(made)}.png')
+            m.save(q)
+            json.dump(r, open(q + '.boxes.json', 'w'))
+            made.append(q)
+            todo[q] = (what, len(L))
+    got = drawn(made)
+    for what in ('1 px off', 'a line across', 'blank', 'another file'):
+        n = [(len(got[q]), len_) for q, (w, len_) in todo.items() if w == what]
+        check(all(a == b and b > 1 for a, b in n), f'12. {what}: every logo fails ({n} found of drawn, per map)')
+
+
 def instrument():
     """overlaps() on hand-made boxes.json records, so the line checks are proven on inputs where the
     answer is known (review round 1, 2026-11-16): a clean line passes; a line over a count, across
@@ -491,15 +564,17 @@ def instrument():
     # helper gives each extra seg the name label that draws it (no box, so it is not matched to a mark) and
     # each pin tag its stem, 9 px tall below the tag, as maps.mjs draws them, so the cases written before
     # #380 still test only what they name. owners=False and stems=False leave them out.
-    def run(siteLine=False, marks=(), segs=(), drop=None, nomark=False, others=(), owners=True, stems=True, dropped=(), **kw):
+    def run(siteLine=False, marks=(), segs=(), drop=None, nomark=False, others=(), owners=True, stems=True, nodots=False, dropped=(), **kw):
         with tempfile.TemporaryDirectory() as t:
             p = os.path.join(t, 'x.png')
             biz = {k: v for k, v in {**logo, **kw}.items() if v is not None}
+            # Since #388 every logo and name must have its own dot drawn: T's is `dot`, and each other gets one.
+            dots = [] if nodots else [{**dot, 'name': o['name'], 'l': o['dot'][0] - 4.8, 't': o['dot'][1] - 4.8, 'r': o['dot'][0] + 4.8, 'b': o['dot'][1] + 4.8} for o in [biz, *others] if 'l' in o]
             mine = [] if nomark else [{'kind': 'biz', **{k: biz[k] for k in 'ltrb'}}]
             drawers = [{'name': 'S', 'kind': 'name', 'dot': sg[:2], 'line': sg} for sg in segs] if owners else []
             stem = [{'kind': 'pin-stem', 'l': (m['l'] + m['r']) / 2 - 7, 't': m['b'], 'r': (m['l'] + m['r']) / 2 + 7, 'b': m['b'] + 9}
                     for m in marks if m['kind'] == 'pin'] if stems else []
-            rec = {'businesses': [biz, *others, *drawers], 'marks': [dot, *mine, *marks, *stem], 'segs': [*([biz['line']] if biz.get('line') else []), *segs], 'siteLine': siteLine, 'dropped': list(dropped)}
+            rec = {'businesses': [biz, *others, *drawers], 'marks': [*dots, *mine, *marks, *stem], 'segs': [*([biz['line']] if biz.get('line') else []), *segs], 'siteLine': siteLine, 'dropped': list(dropped)}
             rec.pop(drop, None)
             json.dump(rec, open(p + '.boxes.json', 'w'))
             return overlaps(p)
@@ -569,6 +644,9 @@ def instrument():
         'a business dot 12 px from the box': (run(marks=[{'kind': 'biz-dot', 'name': 'B', 'l': 247.2, 't': 95.2, 'r': 256.8, 'b': 104.8}]), False),
         'a dot nearer the box than its own, no line': (run(line=None, via='fixed', dot=[196, 100], marks=[{'kind': 'xring', 'l': 236, 't': 92, 'r': 252, 'b': 108}]), True),
         'the logo\'s own box (its drawn mark, recorded once)': (run(), False),
+        'a logo whose own dot is not drawn (#388)': (run(nodots=True), True),
+        'a logo whose own dot is drawn twice (#388)': (run(marks=[dot]), True),
+        'a logo line in segs twice (#389)': (run(segs=[[100, 100, 200, 100]], owners=False), True),
         'no segs recorded': (run(drop='segs'), True),
         'no line_under recorded': (run(line_under=None), True),
     }
@@ -831,6 +909,11 @@ def main():
         # No fixture puts a count far enough out to draw a line (three real maps do: logo_check.py checks
         # those, and check 11 a hand-made one); intersection labels draw them here.
         check(lab['ref'] > 0 and far > 0, f'9L. #380: the renders draw intersection-label lines ({lab["ref"]}; count lines {lab["aadt"]}) and logo lines from a fixed or ring spot ({far})')
+        pngs = [b, c, dv, kv, nn, mm, rr, sv, gv, g0, yv, pv]
+        bad = {os.path.basename(p): v for p, v in drawn(pngs).items() if v}
+        n = sum(x['kind'] == 'logo' for r in recs for x in r['businesses'])
+        check(not bad and n > 20, f'12. all {n} logos have the pixels of their files: {bad or "yes"}')
+        pixel_controls([dv, kv], t)
     matching()
     sizes()
     instrument()

@@ -225,6 +225,9 @@ label and dot, and `dropped`.
     but for the site line; each logo's record is its drawn box (`biz` marks matched one to one over every business); every
     business's line, logo or name, is in `segs`;
   - `overlaps()` itself, on hand-made records whose answers are known (check 11);
+  - every logo has the pixels of its own file at its recorded box (check 12, `drawn()`): since 2026-12-29
+    `build/logo_sheet.mjs` draws each file alone in the same browser and the two are compared, and a
+    logo 1 px off, covered by a line, blank or swapped for another file fails;
   - `build/make_jobs.py`'s `site_jobs`, the real path into a job, carries Erik's sizes and `siteLine`;
   - the sizes in `build/logo-sizes.json`, including that UTSA, H-E-B and La Michoacana stay at 22 px
     on 402 W. Nueva, and that a logo given 28 px draws 28 px tall;
@@ -250,7 +253,8 @@ label and dot, and `dropped`.
   leader line, a symbol, or the site (but for the site line). Since review round 3 (2026-11-17) it
   also fails on a logo box over another leader line, a record missing `segs` or a line's
   `line_under`, a logo file that would not decode, and (rounds 4 and 5) a logo whose record differs
-  from its drawn box or has none. Before that, a renderer that let a scaled logo over a count, the pin or
+  from its drawn box or has none. Since 2026-12-29 it also fails on a logo whose pixels are not its
+  file's (`drawn()`), whose own dot is not drawn exactly once, or whose line is in `segs` twice. Before that, a renderer that let a scaled logo over a count, the pin or
   a label passed it on four maps.
 - `python3 build/swap_area_map.py <uid> <their.pdf> <out.pdf>` puts the generator's current
   traffic map into a package Erik has edited by hand, replacing only that image. It refuses a stale
@@ -394,8 +398,8 @@ his and the SITE pin within 0.4 px.
   - a station that is not near the site, an empty station list, or a listed business missing
     from the tiles stops the build;
   - a map-only map with no room for a listed business or a count is not written or stamped
-    (map-only jobs are `strict`). That is why Hwy 46 West lists four of the five businesses on
-    Erik's map: at his frame, Whataburger and The Home Depot do not both fit;
+    (map-only jobs are `strict`). With names only, Whataburger and The Home Depot do not both fit at
+    Erik's frame; with logos they do, and the render must then pass (2026-12-29);
   - a uid in both files is refused;
   - the cut is not a rescale, the `.jpg` path writes a JPEG of that size, and a `heightPx` taller
     than the map or not a whole number fails the render;
@@ -408,6 +412,7 @@ his and the SITE pin within 0.4 px.
   - the location map built too;
   - a missing station skipped, or a missing business only printed;
   - `strict` ignored in `maps.mjs`, or not set on a map-only job;
+  - the count arm of `strict` removed, or a business left in `dropped` after its logo found room;
   - the cap ignored;
   - a rescale instead of a cut;
   - PNG bytes written to the `.jpg`;

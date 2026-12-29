@@ -14068,3 +14068,13 @@ What a visitor sees: nothing. Lands on `staging`.
 Also: a count under 0.05 mi reads "at the site"; an exit number no longer gives a road of that number the motorway's class; two featured names that read as one stop the build; a truncated logo stops it (#375); and `all.sh` stops its other map processes when one fails. The test for that last one first reported the fix as broken, because a killed orphan stays a zombie here and `kill -0` calls it alive.
 
 What a visitor sees: nothing now. The caption and "at the site" show the next time a package is rebuilt. Lands on `staging`.
+
+## 2026-12-29 — The logo checkers read pixels, dots and duplicate lines (`claude/issue-cleanup-map-checkers`)
+
+**A real logo's pixels are now checked against its file (#386).** Every earlier check read boxes from the page, so a logo drawn from the wrong file, or covered, passed. The first version compared the map with the file scaled in Python. It could not tell a good logo from one 2 px off: Ross, drawn correctly, differed more than The Children's Hospital did when shifted. Chromium snaps and filters an image its own way. So `build/logo_sheet.mjs` draws each file alone, at its recorded box, in the same browser. On the 26 maps all 70 logos then differ in 0 pixels, and a logo 1 px off differs in at least 680. Costco at Dove Canyon needs its width 1/64 px narrower, the browser's layout unit, so both widths are tried.
+
+**Two records nothing counted (#388, #389).** A logo's own dot must be drawn exactly once, and its line must be in `segs` exactly once. All 26 delivered maps already pass.
+
+**The strict map-only test had drifted from its map (#359, #374).** Its crowded list added Whataburger to an entry that already had it. And the case #359 proposed, one station pinned twice, now finds room for both labels, so the test pins it 14 times.
+
+What a visitor sees: nothing. Lands on `staging`.
