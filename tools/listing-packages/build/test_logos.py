@@ -69,8 +69,9 @@ Checks:
       one mark, and a logo with no mark beside a name label on its spot.
   12. drawn() (#386): every logo in the renders above has its file's pixels at its recorded box. Controls on
       Dove Canyon and Kingsville, each failing for every logo there: a record 1 px off or of another shape, a
-      line across it or along an edge, a small spot, a pale wash, a blank box, another logo's file, a file
-      with nothing to see, and an image that ends halfway down it.
+      line across it or along an edge, a small spot, a pale wash, a blank box, another file of its shape, a file
+      with nothing to see, and an image that ends halfway down it. Known good: every logo file at two heights
+      and 24 random positions (build/test/logo_grid.mjs) passes.
   9. In every render above, no logo overlaps a count or its dot, an intersection label or ring, the
      pin, another business's label, or any business dot: maps.mjs records each one's final box in
      boxes.json (`marks`), since they are HTML or a circle layer that `under` cannot see. No logo's
@@ -81,10 +82,10 @@ Checks:
      9L proves the fixtures draw logo lines, so those checks are not vacuous.
 Needs network (OpenFreeMap tiles), like every map render. Exits 1 on any failure.
 """
-import json, math, os, subprocess, sys, tempfile
+import json, math, os, random, subprocess, sys, tempfile
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageOps
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIXTURE = os.path.join(HERE, 'test', 'fixture-traffic-job.json')
@@ -351,27 +352,28 @@ def ties(d):
 def drawn(pngs):
     """{png: (business index, finding) pairs} for each logo whose pixels are not its file's (#386): moved, resized,
     distorted, covered, cut off by the image's edge, another file, or a file with nothing to see.
-    build/logo_sheet.mjs draws each file alone at its recorded box, in the same browser, and the two are compared
-    over the whole box. Measured 2026-12-29: on all 26 maps, all 70 logos differ in 0 pixels at any tolerance, so
-    more than SPOT pixels off by more than FAINT fails. Each is drawn at its recorded width and at 1/64 px less,
-    the browser's layout unit: Costco at Dove Canyon needs the second."""
+    build/logo_sheet.mjs draws each map's logo files at their recorded boxes on a blank page, in the same browser
+    and laid out as the map does, and the two are compared over the box less its outer 1 to 2 device px, which it
+    shares with the outline. Measured 2026-12-29: on all 26 maps, all 70 logos differ in 0 pixels at any tolerance,
+    so more than SPOT pixels off by more than FAINT fails. FAINT lets through a wash of about 3%."""
     root = os.path.dirname(HERE)
     out = {p: [] for p in pngs}
     recs = {p: json.load(open(p + '.boxes.json')) for p in pngs}
+    ratio = lambda b: (lambda s: s[0] / s[1])(Image.open(os.path.join(root, b['logo'])).size)
     with tempfile.TemporaryDirectory() as t:
         sheets = []
         for n, p in enumerate(pngs):
             d = recs[p]
-            for k in (0, 1):
-                sheets.append({'out': os.path.join(t, f'{n}-{k}.png'), 'width': d['width'], 'height': d['height'], 'dpr': d['dpr'],
-                               'logos': [{'file': os.path.join(root, b['logo']), **{q: b[q] for q in 'ltb'}, 'r': b['r'] - k / 64} for b in d['businesses'] if b['kind'] == 'logo']})
+            if d['businesses']:
+                sheets.append({'out': os.path.join(t, f'{n}.png'), 'width': d['width'], 'height': d['height'], 'dpr': d['dpr'],
+                               'logos': [{'file': os.path.join(root, b['logo']), **{q: b[q] for q in 'ltrb'}, 'wide': ratio(b) > 92 / 28} for b in d['businesses'] if b['kind'] == 'logo']})
         spec = os.path.join(t, 'sheets.json')
         json.dump(sheets, open(spec, 'w'))
         subprocess.run(['node', os.path.join(HERE, 'logo_sheet.mjs'), spec], check=True)
         px = lambda q: np.asarray(Image.open(q).convert('RGB')).astype(int)
         for n, p in enumerate(pngs):
             d, got = recs[p], px(p)
-            want = [px(os.path.join(t, f'{n}-{k}.png')) for k in (0, 1)]
+            want = px(os.path.join(t, f'{n}.png')) if d['businesses'] else None
             for i, b in enumerate(d['businesses']):
                 if b['kind'] != 'logo':
                     continue
@@ -380,15 +382,14 @@ def drawn(pngs):
                 if x0 < 0 or y0 < 0 or x1 > got.shape[1] or y1 > got.shape[0]:
                     out[p].append((i, 'cut off by the edge of the image'))
                     continue
-                fw, fh = Image.open(os.path.join(root, b['logo'])).size
-                shape = (b['r'] - b['l'] - 8) / (b['b'] - b['t'] - 6) / (fw / fh)
+                shape = (b['r'] - b['l'] - 8) / (b['b'] - b['t'] - 6) / ratio(b)
                 if abs(shape - 1) > 0.01:
                     out[p].append((i, f"drawn {shape:.2f} times as wide for its height as its file"))
                     continue
-                if (want[0][y0:y1, x0:x1].min(axis=2) < 200).mean() < 0.02:
+                if (want[y0:y1, x0:x1].min(axis=2) < 200).mean() < 0.02:
                     out[p].append((i, 'its file has nothing to see'))
                     continue
-                off = min(int((np.abs(got[y0:y1, x0:x1] - w[y0:y1, x0:x1]).max(axis=2) > FAINT).sum()) for w in want)
+                off = int((np.abs(got[y0:y1, x0:x1] - want[y0:y1, x0:x1]).max(axis=2) > FAINT).sum())
                 if off > SPOT:
                     out[p].append((i, f'not drawn as its file ({off} pixels differ)'))
     return out
@@ -537,6 +538,26 @@ def sizes():
         check(logo_px(lg('whataburger'), kv, sizes_path=bad) == 28, '10sizes. #381: the committed file, copied, still builds (control for the refusals above)')
 
 
+def positions(t):
+    """drawn() finds nothing wrong with every logo file, at both heights the maps use, at 24 random positions each,
+    drawn with the map's own CSS (review round 2: 7 of 1,232 correct logos failed)."""
+    sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'lib'))
+    from logos import _index
+    r = random.Random(386)
+    files = sorted({v['logo'] for v in _index().values()})
+    todo = [(f, h) for f in files for h in (22, 28) for _ in range(24)]
+    sheets = []
+    for n in range(0, len(todo), 120):
+        logos = [{'file': os.path.join(os.path.dirname(HERE), f), 'logo': f, 'h': h, 'l': 10 + i % 10 * 110 + r.uniform(0, 8), 't': 10 + i // 10 * 46 + r.uniform(0, 8)} for i, (f, h) in enumerate(todo[n:n + 120])]
+        sheets.append({'out': os.path.join(t, f'grid-{n}.png'), 'width': 1120, 'height': 570, 'dpr': 2.5, 'logos': logos})
+    spec = os.path.join(t, 'grid.json')
+    json.dump(sheets, open(spec, 'w'))
+    subprocess.run(['node', os.path.join(HERE, 'test', 'logo_grid.mjs'), spec], check=True)
+    got = drawn([s['out'] for s in sheets])
+    bad = [f"{sheets[k]['logos'][i]['logo']}: {m}" for k, v in enumerate(got.values()) for i, m in v]
+    check(not bad and len(files) > 20, f'12. {len(todo)} right logos, {len(files)} files at random positions, all pass ({len(bad)} fail: {bad[:3]})')
+
+
 def pixel_controls(pngs, t):
     """drawn() fails every logo of `pngs` when the map, its record or the file is wrong in any of these ways."""
     white = os.path.join(t, 'white.png')
@@ -556,7 +577,7 @@ def pixel_controls(pngs, t):
         'blank': lambda m, b, q, k: m.paste((255, 255, 255), q),
         'a file with nothing to see': lambda m, b, q, k: (m.paste((255, 255, 255), q), b.update(logo=white, r=b['l'] + 8 + 2 * (b['b'] - b['t'] - 6))),
         'recorded 4 px too short': lambda m, b, q, k: b.update(b=b['b'] - 4),
-        'another file': None,
+        'another file of its shape': None,
         'cut off by the image': None,
     }
     todo = {}
@@ -571,8 +592,9 @@ def pixel_controls(pngs, t):
             for i, b in enumerate(R):
                 if spoil:
                     spoil(m, b, [round(b[q] * k) for q in 'ltrb'], k)
-                elif what == 'another file':
-                    b['logo'] = files[(i + 1) % len(files)]
+                elif what == 'another file of its shape':
+                    b['logo'] = os.path.join(t, f'mirror-{i}.png')
+                    ImageOps.mirror(Image.open(os.path.join(os.path.dirname(HERE), files[i])).convert('RGBA')).save(b['logo'])
             if what == 'cut off by the image':
                 low = max(R, key=lambda b: b['b'])
                 cut = round((low['t'] + low['b']) / 2 * k)
@@ -951,6 +973,7 @@ def main():
         n = sum(x['kind'] == 'logo' for r in recs for x in r['businesses'])
         check(not bad and n > 20, f'12. all {n} logos have the pixels of their files: {bad or "yes"}')
         pixel_controls([dv, kv], t)
+        positions(t)
     matching()
     sizes()
     instrument()
