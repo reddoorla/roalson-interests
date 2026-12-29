@@ -14137,3 +14137,7 @@ reads the address off the page data; it still fails without `withDocumentLinks`.
 **Tried and changed.** The first version of #368's air moved Costco and Walmart at Dove Canyon, which Erik approved with a dot 0.5 px away. Those logos are now marked `tight` and keep the rules they were approved under. #294 also asks to drop or shift dots near the pin; that would remove marks Erik approved, so it is a question for him, not built.
 
 What a visitor sees: nothing now. The live PDFs are finished; these rules apply the next time a package is rebuilt. Lands on `staging`.
+
+## 2026-12-29: a test line CodeQL read as a security hole (`claude/issue-cleanup-codeql`)
+
+CodeQL failed the promotion PR (#457) on one high alert: `'hazards.fema.gov' in stop` in `test_fetchers.py`, "incomplete URL substring sanitization". Nothing vets a URL there; the line checks that the error message names the failing server. It now reads the URL off the end of the message and compares its host, which clears the alert and is stricter: a message that names the server elsewhere no longer passes. Pull requests into `staging` do not run CodeQL, so an alert like this shows only at the promotion.
