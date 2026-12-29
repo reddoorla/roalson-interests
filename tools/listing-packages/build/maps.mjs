@@ -178,18 +178,49 @@ async function render(page, job, run) {
       n.innerHTML = `<span>N</span><svg width="14" height="20" viewBox="0 0 14 20"><path d="M7 0 L14 20 L7 15 L0 20 Z" fill="${GARNET}"/></svg>`;
       document.body.appendChild(n);
     }
+    // So are the scale bar, the legend and the credit (#373, 2026-12-29), for the same reason and as safely.
+    const root = document.body;
+    let scale = null;
+    if (job.scale) {
+      const c = map.getCenter();
+      const mpp = 78271.51696 * Math.cos(c.lat * Math.PI / 180) / Math.pow(2, map.getZoom());
+      const ft = mpp * 3.28084;
+      const target = 110 * ft;
+      const nice = [50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 5280, 10560, 26400, 52800, 105600, 264000, 528000];
+      let v = nice[0]; for (const x of nice) if (x <= target) v = x;
+      const px = v / ft;
+      const label = v >= 5280 ? `${+(v / 5280).toFixed(2)} MI` : `${v.toLocaleString()} FT`;
+      const s = document.createElement('div'); s.className = 'scale';
+      s.innerHTML = `<div>${label}</div><div class="bar" style="width:${px}px"></div>`;
+      root.appendChild(s);
+      scale = label;
+    }
+    if (job.legend) {
+      const l = document.createElement('div'); l.className = 'legend'; l.innerHTML = job.legend; root.appendChild(l);
+    }
+    if (job.credit) {
+      const c = document.createElement('div'); c.className = 'credit' + (job.kind === 'brand' ? ' dark' : ''); c.textContent = job.credit; root.appendChild(c);
+    }
     // The pin's stem is taken too (#380, 2026-11-17): between the tag's slot and the dot's there was a band
     // about 5 px tall that a leader line could cross, and a test logo's line ran straight through the stem.
-    const taken = [...document.querySelectorAll('.pin .tag, .pin .stem, .pin .dot, .ref, .north')].map((el) => el.getBoundingClientRect()).map((r) => ({ l: r.left - 3, t: r.top - 3, r: r.right + 3, b: r.bottom + 3 }));
-    const hit = (a) => taken.some((o) => !(a.r < o.l || a.l > o.r || a.b < o.t || a.t > o.b));
+    const taken = [...document.querySelectorAll('.pin .tag, .pin .stem, .pin .dot, .ref, .north, .scale, .legend, .credit')].map((el) => el.getBoundingClientRect()).map((r) => ({ l: r.left - 3, t: r.top - 3, r: r.right + 3, b: r.bottom + 3 }));
+    // A dot's slot holds the dot itself; `air` is the room a logo keeps beyond it, so its 1 px outline clears the
+    // drawn dot by 1 px (#368, 2026-12-29). Labels, counts and pins have 3 px of air in their slots already.
+    // Not for a logo build/logo-check-approved.json keeps where Erik approved it (`tight`, from lib/logos.py):
+    // that one keeps the rules it was approved under, here and for its line below.
+    const hit = (a, air, skip) => taken.some((o) => { const g = air ? (o.air ?? 0) : 0; return o !== skip && !(a.r < o.l - g || a.l > o.r + g || a.b < o.t - g || a.t > o.b + g); });
     const W = job.width, H = job.height;
     const segs = [];
     // The point each placed label (count, intersection label, business) labels, recorded in `marks` as `pt`,
     // so a checker can tell which labels sit far enough out to need a leader line in `segs` (#380, X1).
     const anchor = new Map();
+    const grow = (b, by) => ({ l: b.l - by, t: b.t - by, r: b.r + by, b: b.b + by });
     const rectOf = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
     // Whether a box touches any leader line, by clipping each segment to the box (edges included).
     // Review round 3, 2026-11-17: 21 samples along a line let a short clip across a box corner through.
+    // A logo's box is grown by LINE_AIR first (#376, 2026-12-29): its 1 px outline plus half a line's 1.2 px
+    // stroke, so no line touches the outline.
+    const LINE_AIR = 1.6;
     const boxHitsSeg = (b) => segs.some(([x1, y1, x2, y2]) => {
       let t0 = 0, t1 = 1;
       const dx = x2 - x1, dy = y2 - y1;
@@ -201,8 +232,8 @@ async function render(page, job, run) {
       }
       return true;
     });
-    // `skip` is a box the line may cross: a horizontal leader line (below) starts beside its dot,
-    // where the business's own name sits, and the name is removed when its logo is placed.
+    // `skip` is a box the line may cross: the business's own name, which is removed when its logo is placed (for
+    // every spot since #366, 2026-12-29; until then, and still for a `tight` logo, only for a horizontal line).
     const segHitsTaken = (x1, y1, x2, y2, skip = null, own = null) => {
       const n = Math.max(2, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 3));
       for (let i = 0; i <= n; i++) {
@@ -217,12 +248,13 @@ async function render(page, job, run) {
       const o = (px, py, qx, qy, rx, ry) => Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px));
       return o(ax, ay, bx, by, cx, cy) * o(ax, ay, bx, by, dx, dy) < 0 && o(cx, cy, dx, dy, ax, ay) * o(cx, cy, dx, dy, bx, by) < 0;
     };
-    // `fromDot`: check a leader line from the edge of its dot's own 10 px box, not from 12 px out. Logos
-    // use it (review round 1, 2026-11-16: a test logo's line crossed a count dot within those 12 px).
+    // A leader line is checked from the edge of its own dot's box (`half` is half its side), not from 12 px
+    // out: logos since review round 1 (2026-11-16: a test logo's line crossed a count dot within those 12 px),
+    // counts, names and intersection labels since #373 (2026-12-29).
     // Inside its own box a line is on its dot, so what lies there is excused: El Merkadito's dot on 402
     // W. Nueva sits 1.4 px inside the SITE tag, and every line from it starts there, as its name's does.
-    // Labels keep the old rule.
-    const place = (el, pt, side = false, { first = [], more = null, free = () => true, ignore = null, fromDot = false } = {}) => {
+    // `fromDot` marks a logo: its box is measured exactly, and its line may cross no other leader line.
+    const place = (el, pt, side = false, { first = [], more = null, free = () => true, ignore = null, fromDot = false, air = false, half = 5 } = {}) => {
       el.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;z-index:4';
       document.body.appendChild(el);
       // A logo's box is its exact drawn size (review round 3, 2026-11-17): offsetWidth rounds to whole px,
@@ -245,13 +277,12 @@ async function render(page, job, run) {
       for (const [i, [x, y, tag]] of cands.entries()) {
         const box = { l: x, t: y, r: x + w, b: y + h };
         if (box.l < 4 || box.t < 50 || box.r > W - 4 || box.b > H - 18) continue;
-        if ((ignore ? taken.filter((o) => o !== ignore).some((o) => !(box.r < o.l || box.l > o.r || box.b < o.t || box.t > o.b)) : hit(box)) || boxHitsSeg(box) || !free(box)) continue;
+        if (hit(box, air, ignore) || boxHitsSeg(fromDot ? grow(box, LINE_AIR) : box) || !free(box)) continue;
         const cx = Math.max(box.l, Math.min(pt.x, box.r)), cy = Math.max(box.t, Math.min(pt.y, box.b));
         const d = Math.hypot(cx - pt.x, cy - pt.y);
         if (d > near) {
-          const k = fromDot ? 0 : Math.min(1, 12 / d);
-          const own = fromDot ? { l: pt.x - 5, t: pt.y - 5, r: pt.x + 5, b: pt.y + 5 } : null;
-          if (segHitsTaken(pt.x + (cx - pt.x) * k, pt.y + (cy - pt.y) * k, cx, cy, tag === 'line' ? ignore : null, own) || !free({ l: Math.min(pt.x, cx), t: Math.min(pt.y, cy), r: Math.max(pt.x, cx), b: Math.max(pt.y, cy) }, true, tag === 'line')) continue;
+          const own = { l: pt.x - half, t: pt.y - half, r: pt.x + half, b: pt.y + half };
+          if (segHitsTaken(pt.x, pt.y, cx, cy, air || tag === 'line' || !fromDot ? ignore : null, own) || !free({ l: Math.min(pt.x, cx), t: Math.min(pt.y, cy), r: Math.max(pt.x, cx), b: Math.max(pt.y, cy) }, true, tag === 'line')) continue;
           // No logo's line may cross another leader line (a count's, an intersection label's, another
           // logo's): review rounds 1 and 2, 2026-11-16. Labels keep the old rule, and a logo placed later
           // checks against every line already drawn, so no two logo lines cross however they are placed.
@@ -276,24 +307,29 @@ async function render(page, job, run) {
       return null;
     };
     const countDots = new Map();
+    // Each dot's slot, so a count or business that is left off frees it (#366, 2026-12-29).
+    const dotSlot = new Map();
+    const freeDot = (o) => { const i = taken.indexOf(dotSlot.get(o)); if (i >= 0) taken.splice(i, 1); };
     for (const t of job.traffic ?? []) {
       const pt = map.project([t.lon, t.lat]);
       const dot = document.createElement('div'); dot.className = 'aadt-dot';
       countDots.set(t, dot);
       dot.style.cssText = `position:absolute;left:${pt.x - 6.5}px;top:${pt.y - 6.5}px;z-index:3`;
       document.body.appendChild(dot);
-      taken.push({ l: pt.x - 7, t: pt.y - 7, r: pt.x + 7, b: pt.y + 7 });
+      dotSlot.set(t, { l: pt.x - 7, t: pt.y - 7, r: pt.x + 7, b: pt.y + 7, air: 1.5 });
+      taken.push(dotSlot.get(t));
     }
     for (const b of job.businesses ?? []) {
       const pt = map.project([b.lon, b.lat]);
-      taken.push({ l: pt.x - 5, t: pt.y - 5, r: pt.x + 5, b: pt.y + 5 });
+      dotSlot.set(b, { l: pt.x - 5, t: pt.y - 5, r: pt.x + 5, b: pt.y + 5, air: 1.8 });
+      taken.push(dotSlot.get(b));
     }
     const xrefs = (job.refs ?? []).filter((r) => r.place).map((r) => {
       const pt = map.project([r.lon, r.lat]);
       const ring = document.createElement('div'); ring.className = 'xring';
       ring.style.cssText = `position:absolute;left:${pt.x - 8}px;top:${pt.y - 8}px;width:12px;height:12px;border-radius:50%;border:2.5px solid ${GARNET};background:rgba(255,255,255,.6);z-index:3`;
       document.body.appendChild(ring);
-      taken.push({ l: pt.x - 10, t: pt.y - 10, r: pt.x + 10, b: pt.y + 10 });
+      taken.push({ l: pt.x - 10, t: pt.y - 10, r: pt.x + 10, b: pt.y + 10, air: 1 });
       return { r, pt };
     });
     const dropped = [];
@@ -302,16 +338,16 @@ async function render(page, job, run) {
     const counts = [];
     for (const { r, pt } of xrefs) {
       const el = document.createElement('div'); el.className = 'ref'; el.textContent = r.label;
-      if (!place(el, pt)) dropped.push(`intersection ${r.label}`);
+      if (!place(el, pt, false, { half: 10 })) dropped.push(`intersection ${r.label}`);
     }
     for (const t of job.traffic ?? []) {
       const el = document.createElement('div'); el.className = 'aadt';
       el.innerHTML = `<b></b><span></span>`;
       el.querySelector('b').textContent = t.qty;
       el.querySelector('span').textContent = t.road;
-      const drawn = !!place(el, map.project([t.lon, t.lat]));
+      const drawn = !!place(el, map.project([t.lon, t.lat]), false, { half: 7 });
       counts.push({ lat: t.lat, lon: t.lon, qty: t.qty, drawn });
-      if (!drawn) { dropped.push(`count ${t.qty}`); countDots.get(t).remove(); }
+      if (!drawn) { dropped.push(`count ${t.qty}`); countDots.get(t).remove(); freeDot(t); }
     }
     // The parts of rectangle a that lie outside rectangle o, as up to four rectangles.
     const outside = (a, o) => {
@@ -333,7 +369,7 @@ async function render(page, job, run) {
       const el = document.createElement('div'); el.className = 'biz'; el.textContent = b.name;
       const got = place(el, pt, true);
       if (got) boxes.push({ ...got, biz: b, pt, kind: 'name' });
-      else { dropped.push(`business ${b.name}`); gone.add(b); }
+      else { dropped.push(`business ${b.name}`); gone.add(b); if (!b.logo) freeDot(b); }
     }
     if (map.getSource('biz')) {
       const keep = (job.businesses ?? []).filter((b) => !gone.has(b));
@@ -392,12 +428,14 @@ async function render(page, job, run) {
       // farthest corner), nearest first and, at each distance, nearest the name's spot first.
       // Measured 2026-11-16 on today's tiles: a 37x34 Whataburger logo at Kingsville lost all 20 fixed
       // spots, 19 to a neighbour it touched by 2 to 10 px, with open ground beside its dot.
+      // Every 4 px, and the end itself, where the box's edge is level with the dot (#366).
+      const steps = (from, to) => { const s = []; for (let v = from; v < to - 0.01; v += 4) s.push(v); return [...s, to]; };
       const ring = (pt, ref) => (w, h) => {
         const out = [];
         for (const d of [8, 20, 34, 56]) {
           const c = [];
-          for (let y = pt.y - h; y <= pt.y; y += 4) c.push([pt.x + d, y], [pt.x - w - d, y]);
-          for (let x = pt.x - w; x <= pt.x; x += 4) c.push([x, pt.y + d], [x, pt.y - h - d]);
+          for (const y of steps(pt.y - h, pt.y)) c.push([pt.x + d, y], [pt.x - w - d, y]);
+          for (const x of steps(pt.x - w, pt.x)) c.push([x, pt.y + d], [x, pt.y - h - d]);
           const far = ([x, y]) => Math.hypot(x + w / 2 - ref[0], y + h / 2 - ref[1]);
           out.push(...c.sort((p, q) => far(p) - far(q)));
         }
@@ -449,7 +487,7 @@ async function render(page, job, run) {
         const first = old ? [(w, h) => [onRight ? old.l : old.r - w, (old.t + old.b) / 2 - h / 2]] : [];
         const more = ring(x.pt, old ? [(old.l + old.r) / 2, (old.t + old.b) / 2] : [x.pt.x, x.pt.y]);
         if (x.seg) segs.splice(segs.indexOf(x.seg), 1);
-        const got = place(el, x.pt, true, { first, more, free, ignore: x.slot ?? null, fromDot: true });
+        const got = place(el, x.pt, true, { first, more, free, ignore: x.slot ?? null, fromDot: true, air: !x.biz.tight });
         if (!got) {
           if (x.seg) segs.push(x.seg);
           return false;
@@ -473,12 +511,17 @@ async function render(page, job, run) {
       // rules: it is drawn last, below, where the override puts it.
       let pending = [...boxes.filter((x) => x.biz.logo), ...nameless].filter((x) => !x.biz.force);
       let pass = 0;
+      const leftOff = [];
       for (;;) {
-        const next = [];
+        const next = [], n = pending.length;
         pass++;
         for (const x of pending) if (await tryLogo(x)) x.pass = pass; else next.push(x);
-        if (next.length === pending.length) break;
-        pending = next;
+        // Nothing more fits. A business with no room for its name or its logo is off the map, so its dot's room
+        // goes to the logos still waiting (#366), and only then are they done.
+        const off = next.length === n ? next.filter((x) => x.kind === 'none' && taken.includes(dotSlot.get(x.biz))) : [];
+        off.forEach((x) => { freeDot(x.biz); leftOff.push(x); });
+        pending = next.filter((x) => !off.includes(x));
+        if (next.length === n && !off.length) break;
       }
       // Forced spots (build/logo-overrides.json, 2026-11-17: Erik's 11-17 asks, which the operator let break
       // the placement rules, "just try and make the best result possible and flag it"). Drawn after every
@@ -524,7 +567,7 @@ async function render(page, job, run) {
         }
         Object.assign(x, { ...box, line: seg ? [...seg] : null, slot, el, ln, seg, via: 'forced', pass: 0, kind: 'logo' });
       }
-      for (const x of pending) {
+      for (const x of [...pending, ...leftOff]) {
         if (els.get(x) === null) dropped.push(`logo ${x.biz.name} (unreadable; ${x.kind === 'name' ? 'name kept' : 'left off'})`);
         else dropped.push(`logo ${x.biz.name} (no room; ${x.kind === 'name' ? 'name kept' : 'left off, as its name'})`);
       }
@@ -599,7 +642,7 @@ async function render(page, job, run) {
     // plus its 1.4 px stroke). These are HTML or a circle layer, which under() cannot see, so the
     // tests check them against each logo from this record (2026-11-16).
     // Since #380 (2026-11-17) also the pin's stem, the north panel, and `pt`, the point a placed label labels.
-    const marks = [...document.querySelectorAll('.aadt, .aadt-dot, .ref, .xring, .pin .tag, .pin .stem, .pin .dot, .biz, .north')].map((el) => {
+    const marks = [...document.querySelectorAll('.aadt, .aadt-dot, .ref, .xring, .pin .tag, .pin .stem, .pin .dot, .biz, .north, .scale, .legend, .credit')].map((el) => {
       const r = el.getBoundingClientRect();
       const kind = el.matches('.biz') ? 'biz' : el.matches('.pin .tag') ? 'pin' : el.matches('.pin .stem') ? 'pin-stem' : el.matches('.pin .dot') ? 'pin-dot' : el.classList[0];
       return { kind, l: r.left, t: r.top, r: r.right, b: r.bottom, ...(anchor.has(el) ? { pt: anchor.get(el) } : {}) };
@@ -616,28 +659,6 @@ async function render(page, job, run) {
         seen.add(key);
         marks.push({ kind: 'biz-dot', name: f.properties.name, l: pt.x - 4.8, t: pt.y - 4.8, r: pt.x + 4.8, b: pt.y + 4.8 });
       }
-    }
-    const root = document.body;
-    let scale = null;
-    if (job.scale) {
-      const c = map.getCenter();
-      const mpp = 78271.51696 * Math.cos(c.lat * Math.PI / 180) / Math.pow(2, map.getZoom());
-      const ft = mpp * 3.28084;
-      const target = 110 * ft;
-      const nice = [50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 5280, 10560, 26400, 52800, 105600, 264000, 528000];
-      let v = nice[0]; for (const x of nice) if (x <= target) v = x;
-      const px = v / ft;
-      const label = v >= 5280 ? `${+(v / 5280).toFixed(2)} MI` : `${v.toLocaleString()} FT`;
-      const s = document.createElement('div'); s.className = 'scale';
-      s.innerHTML = `<div>${label}</div><div class="bar" style="width:${px}px"></div>`;
-      root.appendChild(s);
-      scale = label;
-    }
-    if (job.legend) {
-      const l = document.createElement('div'); l.className = 'legend'; l.innerHTML = job.legend; root.appendChild(l);
-    }
-    if (job.credit) {
-      const c = document.createElement('div'); c.className = 'credit' + (job.kind === 'brand' ? ' dark' : ''); c.textContent = job.credit; root.appendChild(c);
     }
     await new Promise((res) => { if (map.loaded() && map.areTilesLoaded()) res(); else map.once('idle', res); });
     await new Promise((res) => setTimeout(res, 400));

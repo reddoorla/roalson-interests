@@ -123,6 +123,14 @@ def forced(uid, path=OVERRIDES):
     return out
 
 
+def approved(uid):
+    """The businesses whose logo build/logo-check-approved.json keeps beside another dot on `uid`'s map, as Erik
+    approved it (2026-11-17). maps.mjs places those by the rules they were approved under, not the later
+    ones (#366, #368), so they stay where they are."""
+    p = os.path.join(ROOT, 'build', 'logo-check-approved.json')
+    return set(json.load(open(p)).get('listings', {}).get(uid, {}))
+
+
 def with_logo(b, index=None, uid=None):
     """The business dict, plus `logo` (a path under the tool's root), `logo_sha` and `logo_px` (its
     height on `uid`'s map) when its name has one. The sha and the height are part of the map's job
@@ -139,4 +147,6 @@ def with_logo(b, index=None, uid=None):
     f = forced(uid).get(b['name']) if uid else None
     if f:
         out['force'] = {'at': f['at']}
+    if b['name'] in approved(uid):
+        out['tight'] = True
     return out
