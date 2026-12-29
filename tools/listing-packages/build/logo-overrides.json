@@ -50,7 +50,8 @@
       "under road_link",
       "under road_link_casing",
       "under road_motorway",
-      "under road_motorway_casing"
+      "under road_motorway_casing",
+      "under road_secondary_tertiary"
      ],
      "flag": "The logo sits over IH 10 and an on-ramp, a little more of them than the name covered."
     }
@@ -68,10 +69,9 @@
       "line over pin",
       "line over site-fill",
       "line over site-halo",
-      "line over site-line",
-      "under bridge_street"
+      "line over site-line"
      ],
-     "flag": "Its dot lies under the SITE tag, so the leader line starts there and crosses the tag and the site's outline to reach the logo; the logo also covers a short piece of a street bridge. (The rules let no line cross the site or a tag, and no logo cover a bridge its name did not.)"
+     "flag": "Its dot lies under the SITE tag, so the leader line starts there and crosses the tag and the site's outline to reach the logo. (The rules let no line cross the site or a tag.)"
     }
    }
   }

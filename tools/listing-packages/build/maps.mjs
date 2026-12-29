@@ -221,7 +221,7 @@ async function render(page, job, run) {
     // A logo's box is grown by LINE_AIR first (#376, 2026-12-29): its 1 px outline plus half a line's 1.2 px
     // stroke, so no line touches the outline.
     const LINE_AIR = 1.6;
-    const boxHitsSeg = (b) => segs.some(([x1, y1, x2, y2]) => {
+    const boxHitsSeg = (b, of = segs) => of.some(([x1, y1, x2, y2]) => {
       let t0 = 0, t1 = 1;
       const dx = x2 - x1, dy = y2 - y1;
       for (const [p, q] of [[-dx, x1 - b.l], [dx, b.r - x1], [-dy, y1 - b.t], [dy, b.b - y1]]) {
@@ -254,6 +254,17 @@ async function render(page, job, run) {
     // Inside its own box a line is on its dot, so what lies there is excused: El Merkadito's dot on 402
     // W. Nueva sits 1.4 px inside the SITE tag, and every line from it starts there, as its name's does.
     // `fromDot` marks a logo: its box is measured exactly, and its line may cross no other leader line.
+    // The site's outline on the map, for labels to keep off (#294): each ring as [x, y] points.
+    const site = (job.polygon?.features ?? []).flatMap((f) => (f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [f.geometry.coordinates]))
+      .map((rings) => rings.map((r) => r.map((c) => { const p = map.project(c); return [p.x, p.y]; })));
+    const within = (x, y) => site.some((rings) => rings.reduce((n, r) => {
+      for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) n = !n;
+      return n;
+    }, false));
+    const edges = site.flatMap((rings) => rings.flatMap((r) => r.slice(1).map((p, i) => [...r[i], ...p])));
+    const onSite = (b) => within((b.l + b.r) / 2, (b.t + b.b) / 2) || boxHitsSeg(grow(b, 2), edges);
+    // From a dot that is itself on the site, a line may leave it.
+    const lineOnSite = (pt, x, y) => !within(pt.x, pt.y) && (within(x, y) || edges.some((e) => segsCross([pt.x, pt.y, x, y], e)));
     const place = (el, pt, side = false, { first = [], more = null, free = () => true, ignore = null, fromDot = false, air = false, half = 5 } = {}) => {
       el.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;z-index:4';
       document.body.appendChild(el);
@@ -274,12 +285,17 @@ async function render(page, job, run) {
       // placed it: the name's own spot, the fixed spots, or the ring (2026-11-16).
       const nFirst = first.length, nFixed = cands.length - nFirst - extra.length;
       const near = side ? 9 : 12;
-      for (const [i, [x, y, tag]] of cands.entries()) {
+      // A label is first tried clear of the site, box and leader line, and only then as before (#294,
+      // 2026-12-29). A logo never covers it at all: its `free` says so.
+      const tries = [...cands.entries()].map(([i, c]) => [i, c, true]);
+      if (site.length && !fromDot) tries.push(...[...cands.entries()].map(([i, c]) => [i, c, false]));
+      for (const [i, [x, y, tag], offSite] of tries) {
         const box = { l: x, t: y, r: x + w, b: y + h };
         if (box.l < 4 || box.t < 50 || box.r > W - 4 || box.b > H - 18) continue;
         if (hit(box, air, ignore) || boxHitsSeg(fromDot ? grow(box, LINE_AIR) : box) || !free(box)) continue;
         const cx = Math.max(box.l, Math.min(pt.x, box.r)), cy = Math.max(box.t, Math.min(pt.y, box.b));
         const d = Math.hypot(cx - pt.x, cy - pt.y);
+        if (offSite && !fromDot && (onSite(box) || (d > near && lineOnSite(pt, cx, cy)))) continue;
         if (d > near) {
           const own = { l: pt.x - half, t: pt.y - half, r: pt.x + half, b: pt.y + half };
           if (segHitsTaken(pt.x, pt.y, cx, cy, air || tag === 'line' || !fromDot ? ignore : null, own) || !free({ l: Math.min(pt.x, cx), t: Math.min(pt.y, cy), r: Math.max(pt.x, cx), b: Math.max(pt.y, cy) }, true, tag === 'line')) continue;
@@ -416,11 +432,14 @@ async function render(page, job, run) {
       // one; without, 12. The pattern also matches bridge_ and tunnel_secondary_tertiary and their
       // casings, on purpose: those are the same roads where they cross over or under something.
       // Links (ramps, road_link and *_motorway_link) stay protected, including secondary and tertiary
-      // links, since a ramp reads as part of the highway it serves. One exception: the style's
-      // bridge_link never draws (it filters on a class no tile carries), so a secondary or tertiary
-      // ramp on a bridge draws as bridge_secondary_tertiary, and a logo may cover it (review round 1).
-      const MINOR = /(minor|service_track|path_pedestrian|secondary_tertiary)/;
-      const roadLayers = map.getStyle().layers.filter((l) => l.type === 'line' && l['source-layer'] === 'transportation' && !MINOR.test(l.id)).map((l) => l.id);
+      // links, since a ramp reads as part of the highway it serves. On a bridge the style draws such a ramp as
+      // bridge_secondary_tertiary (its bridge_link filters on a class no tile carries), so the ramp itself is
+      // asked for too, not only the layer (#366, 2026-12-29). "street" is the style's name for a minor street
+      // on a bridge or in a tunnel, which until then no logo could cover, by accident.
+      const MINOR = /(minor|street|service_track|path_pedestrian|secondary_tertiary)/;
+      const lines = map.getStyle().layers.filter((l) => l.type === 'line' && l['source-layer'] === 'transportation').map((l) => l.id);
+      const roadLayers = lines.filter((id) => !MINOR.test(id)), rampLayers = lines.filter((id) => /secondary_tertiary/.test(id));
+      const ramps = (bx) => map.queryRenderedFeatures([[bx.l, bx.t], [bx.r, bx.b]], { layers: rampLayers }).some((f) => f.properties.ramp === 1);
       const any = (bx, layers) => map.queryRenderedFeatures([[bx.l, bx.t], [bx.r, bx.b]], { layers }).length > 0;
       // More spots for a logo, tried after the fixed ones above, so a logo that fits at a fixed spot
       // still takes it first (though another logo may now be at a spot it used to get): every position along each side of the dot, 4 px apart, at the distances the fixed spots
@@ -479,7 +498,7 @@ async function render(page, job, run) {
           // says so (job.siteLine, from geo/sites.json logo_line_across_site: IH 10 at 87, where Love's dot
           // is inside the site; the operator, 2026-11-16). No other leader line and no logo box ever may.
           if (any(p, [...symbolLayers, ...(isLine && horizontal && job.siteLine ? [] : siteLayers)])) return false;
-          return isLine || (old ? outside(p, old) : [p]).every((r) => !any(r, roadLayers));
+          return isLine || (old ? outside(p, old) : [p]).every((r) => !any(r, roadLayers) && !ramps(r));
         };
         const el = await logoEl(x);
         if (!el) return false;
@@ -582,8 +601,11 @@ async function render(page, job, run) {
     // on 2026-11-16, secondary and tertiary roads may be covered), every symbol layer and the site
     // outline, queried apart from the placement rule above, over the logo box less the name's old box
     // (symbols and the site over the whole logo box). A record for the tests; it must be empty.
+    // A road is judged here by what the tile says it is, not by its layer's name as placement does, so a mistake
+    // in one does not hide in the other (#366, 2026-12-29).
+    const major = (p) => ['motorway', 'trunk', 'primary', 'rail', 'transit'].includes(p.class) || (p.ramp === 1 && !['service', 'track', 'path', 'pedestrian'].includes(p.class));
     const allLayers = map.getStyle().layers ?? [];
-    const lineIds = allLayers.filter((l) => l.type === 'line' && l['source-layer'] === 'transportation' && !/(minor|service_track|path_pedestrian|secondary_tertiary)/.test(l.id)).map((l) => l.id);
+    const lineIds = allLayers.filter((l) => l.type === 'line' && l['source-layer'] === 'transportation').map((l) => l.id);
     const markIds = allLayers.filter((l) => (l.type === 'symbol' || l.id.startsWith('site-')) && l.id !== 'blockers').map((l) => l.id);
     const ids = (r, layers) => map.queryRenderedFeatures([[r.l, r.t], [r.r, r.b]], { layers }).map((f) => f.layer.id);
     // Queried one 1x1 px cell at a time across the logo box and its 1 px shadow, so this record
@@ -609,7 +631,7 @@ async function render(page, job, run) {
       const w = x.was ?? { l: 0, t: 0, r: 0, b: 0 }; // a logo whose name had no room: nothing was covered before
       for (let py = Math.floor(x.t - 1); py < Math.ceil(x.b + 1); py++) {
         for (let px = Math.floor(x.l - 1); px < Math.ceil(x.r + 1); px++) {
-          for (const q of beyond(px, py, w)) for (const f of map.queryRenderedFeatures(q, { layers: lineIds })) found.add(f.layer.id);
+          for (const q of beyond(px, py, w)) for (const f of map.queryRenderedFeatures(q, { layers: lineIds })) if (major(f.properties)) found.add(f.layer.id);
         }
       }
       return [...found];
