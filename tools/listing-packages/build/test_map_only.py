@@ -20,6 +20,10 @@ Uses the real entry, Hwy 46 West Development Site, whose map is swapped into Eri
      to within JPEG loss, and a heightPx taller than the map or not a whole number fails the render.
   7. In that render each count dot sits where the entry's frame projects its station (within 1 px),
      so the frame is the entry's and not one fitted to the bounds.
+  8b. With their logos, the same crowded list renders: Whataburger's name has no room, its logo does, and
+     `dropped` holds neither it nor a count. With a logo too big for the map as well, the render fails (#374).
+  8c. A count with no room fails it too: one station pinned 14 times, every label at one point (#359; pinned
+     twice, both labels found a spot on 2026-12-29).
   8. A map-only map that has no room for a listed business or a count is not written or stamped:
      with Whataburger listed beside The Home Depot (Erik's map has both; at his frame only one fits),
      maps.mjs fails the job.
@@ -153,6 +157,7 @@ def main():
     check(j.get('strict') is True, f"8. the map-only job is strict ({j.get('strict')})")
     names = [entry['businesses'][0], 'Whataburger', *(n for n in entry['businesses'][1:] if n != 'Whataburger')]
     crowded = map_only.jobs(UID, dict(entry, businesses=names, business_limit=5), outdir=tmp)[0]
+    logos = copy.deepcopy(crowded)
     # Names only: since option C (22 px logos) and the horizontal leader lines (2026-11-16), Whataburger's
     # logo finds room on this map where its name has none, so with logos the map is no longer crowded.
     # The rule under test is about a business with no room at all.
@@ -163,6 +168,28 @@ def main():
     r3 = subprocess.run(['node', os.path.join(HERE, 'maps.mjs'), spec3, '--force'], capture_output=True, text=True)
     check(r3.returncode != 0 and 'map-only map has no room for business' in r3.stderr and not os.path.exists(out3) and not os.path.exists(out3 + '.job.json'),
           f"8. a listed business with no room fails the render ({(r3.stderr.strip().splitlines() or [''])[-1][:140]})")
+
+    def strict(job, k):
+        out, sp = os.path.join(tmp, f'{k}.jpg'), os.path.join(tmp, f'{k}.json')
+        json.dump([dict(job, out=out)], open(sp, 'w'))
+        r = subprocess.run(['node', os.path.join(HERE, 'maps.mjs'), sp, '--force'], capture_output=True, text=True)
+        return r, out, os.path.exists(out) or os.path.exists(out + '.job.json')
+
+    last = lambda r: (r.stderr.strip().splitlines() or [''])[-1][:140]
+    r4, out4, made = strict(logos, 'logos')
+    rec = json.load(open(out4 + '.boxes.json')) if made else {'businesses': [], 'dropped': ['not rendered']}
+    wb = [b for b in rec['businesses'] if b['name'] == 'Whataburger']
+    check(r4.returncode == 0 and os.path.exists(out4 + '.job.json') and len(wb) == 1 and wb[0]['kind'] == 'logo' and 'was' not in wb[0] and not [x for x in rec['dropped'] if x.startswith(('business ', 'count '))],
+          f"8b. a listed business whose name has no room but whose logo does is drawn and stamped (exit {r4.returncode}, {[(b['kind'], 'was' in b) for b in wb]}, dropped {rec['dropped']}) {last(r4) if r4.returncode else ''}")
+    big = copy.deepcopy(logos)
+    for b in big['businesses']:
+        if b['name'] == 'Whataburger':
+            b['logo_px'] = 700
+    r5, _, made = strict(big, 'big')
+    check(r5.returncode != 0 and 'map-only map has no room for business Whataburger' in r5.stderr and not made, f'8b. with no room for its name or its logo, the render fails ({last(r5)})')
+    many = map_only.jobs(UID, dict(entry, traffic_ids=[entry['traffic_ids'][0]] * 14 + entry['traffic_ids'][1:]), outdir=tmp)[0]
+    r6, _, made = strict(many, 'many')
+    check(r6.returncode != 0 and 'map-only map has no room for count' in r6.stderr and not made, f'8c. a count with no room fails the render ({last(r6)})')
 
     if fails:
         sys.exit(f'{len(fails)} check(s) failed')
