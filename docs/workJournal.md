@@ -14117,3 +14117,9 @@ deletes them in Prismic.
 
 `page-load.test.ts` used `CtaBanner` to show that links get an address. It now
 reads the address off the page data; it still fails without `withDocumentLinks`.
+
+## 2026-12-29: The photo band grows with the window, and the chosen listing keeps its pin (#37, #288)
+
+**The band jumped (#37).** It was 240px tall at every width up to 1023 and 800 at 1024, so a tablet showed a thin strip of the photo. It now grows in a straight line between the two: 472 at 768, 557 at 900, 636 at 1024, and 800 from 1280. The operator chose this on 2026-12-26. At 390 and at 1280 nothing changes. The photo itself is final too, so #37 closes.
+
+**A selected listing could vanish into a numbered circle (#288).** The pins are grouped by distance, and the selected one was grouped with the rest, so picking a listing from the list could leave the map showing only "3". The selected listing now sits out of the grouping and always has its own marked pin beside the circle, which counts the others. Two tests held the old behaviour and were rewritten. Review found one gap this opened: a pressed pin folded back into a circle while the page scrolled to its card, because the cards it passed were each the selected one for a moment. The pressed pin is now kept out until the page arrives. Where only two listings are close, the circle is gone and the selected pin can cover the other; the operator accepted that overlap. The other half of #288, two pins at almost the same spot, is accepted as it is.

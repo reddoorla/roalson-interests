@@ -222,6 +222,23 @@ test.describe("with motion allowed", () => {
     expect(Math.abs(end.band.top - seat), "pinned to the end").toBeLessThan(1);
   });
 
+  // #37: until 2026-12-29 the band was 240 at every width up to 1023, then 800.
+  test("between a phone and a desktop the band grows with the window", async ({ page }) => {
+    await open(page, 1440, 900);
+    for (const [width, height] of [
+      [405, 240],
+      [768, 472.32],
+      [900, 556.8],
+      [1024, 636.16],
+      [1280, 800],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect
+        .poll(() => page.locator(BAND).evaluate((el) => el.getBoundingClientRect().height))
+        .toBeCloseTo(height, 0);
+    }
+  });
+
   test("at 390 the band is 240 tall, pins, and the footer ends up covering all but the gap a short footer leaves", async ({
     page,
   }) => {
