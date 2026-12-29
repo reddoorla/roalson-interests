@@ -335,9 +335,9 @@ export const DIMMED_MARKER_OPACITY = 0.81;
  * Only when `active` names a listing THIS map draws (`points`): an id the map
  * has no pin for — a slide with no location, another section's listing — is
  * no active pin at all, and every marker stays at full opacity. The marker
- * that HOLDS the active listing is never dimmed, whether it is its own pin or
- * a cluster it has been grouped into (#115: at a listing's camera the active
- * one is often inside a cluster, with no pin of its own). Nor is a marker
+ * that HOLDS the active listing is never dimmed: its own pin, or for the
+ * moment a pressed pin is kept out of its cluster instead (#288) the cluster
+ * it falls into. Nor is a marker
  * holding one of the `held` listings: the one whose link in the map's list
  * has keyboard focus (the keyboard's way to a pin — the pins themselves are
  * `tabindex="-1"`), and the one the map's details sheet is naming. A marker
@@ -380,8 +380,8 @@ export interface HomeMarker {
   /** `MapCluster.id` — the member ids, sorted. */
   id: string;
   /** The member ids themselves, in `points` order — what `markerDimmed`
-   *  asks, so a placeholder cluster holding the active listing is featured
-   *  exactly as the live one is. */
+   *  asks, so the placeholder features the active listing's marker exactly as
+   *  the live map does. */
   ids: string[];
   /** How many listings this marker stands for. */
   count: number;
