@@ -42,7 +42,7 @@ def landid_geom(uid):
 
 
 def flood_hits(uid, site, lat, lon):
-    fl = flood_geojson(uid, lat, lon, 1500)
+    fl = flood_geojson(uid, lat, lon, 1500, site)
     hits = {}
     for f in fl['features']:
         g = shape(f['geometry'])

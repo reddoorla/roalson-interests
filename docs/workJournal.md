@@ -14043,9 +14043,9 @@ What a visitor sees: nothing different, except where the browser blocks site dat
 
 **A failure and an empty answer were the same value.** `flood_geojson()` returned `None` after four failures and its callers turned that into "no hazard features", which is exactly what a clean site looks like, so a FEMA outage printed "Zone X, minimal flood hazard" in a buyer's package (#352). `stations()` did the same with TxDOT and then cached the `[]`, so the listing lost its traffic map on every later run too (#365). Both now go through one function, `lib/arcgis.py`, which returns a whole answer or stops.
 
-**Two more members of the class, not in the issues.** An ArcGIS error body is valid JSON, so neither retry loop retried it. And an answer cut off at the server's limit has `features` and no error; it would have undercounted a flood share. Both stop now.
+**Two more members of the class, not in the issues.** An ArcGIS error body is valid JSON, so neither retry loop retried it. And an answer cut off at the server's limit has `features` and no error; it would have undercounted a flood share. Both stop now. `lib/geo.py`, an older fetcher that also turned a failure into an empty list, had no caller left and is deleted.
 
-**An empty FEMA answer is not good news either.** FEMA maps Zone X as a zone, so every mapped place returns at least one feature. All 25 listings do (1 to 6 kinds of zone each). No zone at all means FEMA has not mapped the place, and the build stops rather than say Zone X.
+**An empty FEMA answer is not good news either.** FEMA maps Zone X as a zone, so every mapped place returns at least one feature. All 25 listings do (1 to 6 kinds of zone each). No zone at all means FEMA has not mapped the place, and the build stops rather than say Zone X. The review found the same false sentence behind a non-empty answer: a Zone D site, or one in a gap beside a mapped zone, still read "Zone X, minimal flood hazard", and AREA NOT INCLUDED read as 100% in the 100-year area because it starts with an A. The A, V and X zones must now cover the site itself.
 
 **A map-only site refuses a field it does not read (#387).** `logo_line_across_site` now works there, and any other unread key stops the build, which is the general form of the bug.
 

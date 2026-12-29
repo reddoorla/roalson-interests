@@ -40,8 +40,8 @@ def main():
     out = {}
     for uid, s in sites.items():
         lat, lon = (s['centroid'] if s.get('geom') and s.get('centroid') else [s['lat'], s['lon']])
-        fl = flood_geojson(uid, lat, lon, 1500)
         site = shape(s['geom']) if s.get('geom') else Point(s['lon'], s['lat']).buffer(0.0003)
+        fl = flood_geojson(uid, lat, lon, 1500, site)
         hits = {}
         for f in fl['features']:
             g = shape(f['geometry'])

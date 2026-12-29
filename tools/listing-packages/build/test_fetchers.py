@@ -5,10 +5,11 @@ usage: python3 build/test_fetchers.py
 Offline: a stand-in `curl`, first on PATH, answers every query with the body a case gives it and counts the
 calls, so the real code runs from the query to the exit. Every cache is a temporary folder.
 
-  F  FEMA. A query that fails (a non-JSON body, an ArcGIS error body, curl exiting non-zero) is tried four
-     times and then stops the build, naming the URL; flood_verdicts.py writes no verdict. An answer cut off at
+  F  FEMA. A query that fails (a non-JSON body, an ArcGIS error body, curl exiting non-zero whatever it
+     printed) is tried four times and then stops the build, naming the URL; flood_verdicts.py writes no verdict. An answer cut off at
      the server's limit stops it too, and so does one with no zone at all, fresh or cached: FEMA maps Zone X as
-     a zone, so an empty answer is a place it has not mapped, never "Zone X, minimal flood hazard".
+     a zone, so an empty answer is a place it has not mapped, never "Zone X, minimal flood hazard". The same
+     goes for a site that no A, V or X zone covers whole: Zone D, AREA NOT INCLUDED, or a gap.
      Control: a site inside a mapped Zone X does get that sentence, and the answer is cached.
   T  TxDOT. The same failures stop make_jobs.site_jobs and write no cache file. An answer with no station is
      not cached and is said out loud, and an old cached [] is asked again (Cascade Caverns, 2026-11-16).
@@ -23,12 +24,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, 'lib'))
-import flood, flood_verdicts, make_jobs, map_only, mapjobs, traffic
+import arcgis, flood, flood_verdicts, make_jobs, map_only, mapjobs, traffic
 
 UID = 'cascade-caverns-at-old-san-antonio-road'
 MAP_ONLY = 'hwy-46-west-development-site'
 SITE = make_jobs.sites[UID]
 LAT, LON = SITE['centroid'] if SITE.get('geom') and SITE.get('centroid') else [SITE['lat'], SITE['lon']]
+CENTRE = LON
 fails = []
 
 
@@ -38,7 +40,8 @@ def check(ok, what):
         fails.append(what)
 
 
-def zone(name, sub, half=0.05):
+def zone(name, sub, half=0.05, east=0):
+    LON = CENTRE + east
     ring = [[LON - half, LAT - half], [LON + half, LAT - half], [LON + half, LAT + half], [LON - half, LAT + half], [LON - half, LAT - half]]
     return {'type': 'Feature', 'geometry': {'type': 'Polygon', 'coordinates': [ring]}, 'properties': {'FLD_ZONE': name, 'ZONE_SUBTY': sub, 'DFIRM_ID': '48259C'}}
 
@@ -46,7 +49,13 @@ def zone(name, sub, half=0.05):
 STATION = {'attributes': {'TRFC_STATN_ID': '131H1006', 'AADT_RPT_YEAR': 2025, 'AADT_RPT_QTY': 12456, 'AADT_RPT_HIST_01_QTY': 12000, 'ON_ROAD': 'IH0010', 'LATITUDE': LAT + 0.005, 'LONGITUDE': LON}}
 X = {'type': 'FeatureCollection', 'features': [zone('X', 'AREA OF MINIMAL FLOOD HAZARD')]}
 ERROR = {'error': {'code': 500, 'message': 'Error performing query operation'}}
-BROKEN = [('a non-JSON body', '<html>503</html>', 0), ('an ArcGIS error body', json.dumps(ERROR), 0), ('curl failing', '', 28)]
+BROKEN = [
+    ('a non-JSON body', '<html>503</html>', 0),
+    ('an ArcGIS error body', json.dumps(ERROR), 0),
+    ('an error body that also holds features', json.dumps({**X, **ERROR}), 0),
+    ('features that are not a list', '{"features": null}', 0),
+    ('curl exiting 28 with a whole body', json.dumps(X), 28),
+]
 
 
 class Curl:
@@ -103,6 +112,28 @@ def fema(curl, tmp):
     _, stop, out = run(flood_verdicts.main)
     check(stop and 'no flood zone' in stop and not os.path.exists(verdicts), f'F. nor does a cached one pass ({(stop or out)[:90]})')
     os.remove(old)
+    json.dump({'type': 'FeatureCollection', 'features': [], '_zones': [['X', None]], '_dfirm': []}, open(old, 'w'))
+    curl.answer({'type': 'FeatureCollection', 'features': []})
+    run(flood_verdicts.main)
+    check(curl.calls == 1, f'F. a cache file from before the coverage check is asked again ({curl.calls} call)')
+    os.remove(old)
+    for what, feats in [
+        ('Zone D, undetermined', [zone('D', None)]),
+        ('AREA NOT INCLUDED', [zone('AREA NOT INCLUDED', None)]),
+        ('only a Zone X about 1 km away', [zone('X', 'AREA OF MINIMAL FLOOD HAZARD', 0.002, 0.01)]),
+        ('Zone X over the pin and nothing over the east of the site', [zone('X', 'AREA OF MINIMAL FLOOD HAZARD', 0.05, -0.0495)]),
+    ]:
+        curl.answer({'type': 'FeatureCollection', 'features': feats})
+        _, stop, out = run(flood_verdicts.main)
+        check(stop and 'not mapped' in stop and UID in stop and not os.path.exists(verdicts), f'F. {what}: stops ({(stop or out).strip()[:120]})')
+        for f in cache():
+            os.remove(os.path.join(flood.CACHE, f))
+    curl.answer({'type': 'FeatureCollection', 'features': [zone('AE', None, 0.05, -0.05), zone('X', 'AREA OF MINIMAL FLOOD HAZARD', 0.05, 0.05), zone('D', None, 0.002, 0.01)]})
+    _, stop, out = run(flood_verdicts.main)
+    check(not stop and '100-year' in out, f'F. control: AE and X side by side cover the site, and a Zone D 1 km away does not matter ({(stop or out).strip()[:120]})')
+    for f in cache():
+        os.remove(os.path.join(flood.CACHE, f))
+    os.path.exists(verdicts) and os.remove(verdicts)
     curl.answer(X)
     _, stop, out = run(flood_verdicts.main)
     got = json.load(open(verdicts))[UID]['verdict'] if os.path.exists(verdicts) else None
@@ -159,6 +190,7 @@ def main():
         os.makedirs(flood.CACHE)
         os.makedirs(traffic.CACHE)
         curl = Curl(tmp)
+        arcgis.PAUSE = 0
         fema(curl, tmp)
         txdot(curl)
         fields()

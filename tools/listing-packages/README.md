@@ -20,7 +20,7 @@ public GIS services and prints with the pre-installed Chromium.
 | `build/plans.json`        | Per listing: cover source, the original pages carried over (surveys, plats, floor plans) and their crop, photos.                                 |
 | `review/`                 | Broker review notes (source of the Dropbox PDF) and both QA reports with fix status.                                                             |
 | `build/`                  | The renderer: `maps.mjs` (MapLibre maps), `pkg.py` (HTML), `flow.js` (spec/demographics pagination), `print.mjs`, `assemble.py`.                 |
-| `lib/`                    | Data fetchers: parcels, FEMA NFHL, TxDOT AADT, map job builder.                                                                                  |
+| `lib/`                    | Data fetchers: FEMA NFHL, TxDOT AADT, map job builder.                                                                                           |
 
 ## Sources, and what each may be used for
 
@@ -61,8 +61,9 @@ Chromium must also trust the egress proxy CA (`~/.pki/nssdb`, see issue #164).
    that site's maps. The map style is not part of the spec: after a style change, pass `--force`.
    The TxDOT and FEMA caches in `geo/traffic/` and `geo/flood/` are keyed by the query point.
    A query that fails four times, or is cut off at the server's limit, stops the build and caches
-   nothing (`lib/arcgis.py`), and so does a FEMA answer with no zone of any kind, because FEMA maps
-   Zone X as a zone too. Until 2026-12-29 a failed FEMA query printed "Zone X, minimal flood hazard"
+   nothing (`lib/arcgis.py`). So does a site that FEMA's A, V and X zones do not cover: FEMA maps Zone X
+   as a zone too, so a gap, a Zone D or an AREA NOT INCLUDED is a place nobody has rated. Until
+   2026-12-29 a failed FEMA query printed "Zone X, minimal flood hazard"
    and a failed TxDOT one quietly cost the listing its traffic map. A listing that truly has no TxDOT
    station gets the plain Area Map, and the run says so. `python3 build/test_fetchers.py` tests all of
    this offline, with a stand-in `curl`.
