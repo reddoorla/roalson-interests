@@ -71,7 +71,9 @@ Chromium must also trust the egress proxy CA (`~/.pki/nssdb`, see issue #164).
 6. `pkg.py`, `print.mjs`, `assemble.py`: `out/pdf/<website title>.pdf`, with the original TREC
    IABS page appended.
 
-To change a listing, edit `data/<uid>.json`.
+To change a listing, edit `data/<uid>.json`. `python3 build/test_packages.py` checks, offline, what the
+package pages say about traffic counts and surveys, the crossing and business lookups, that `all.sh`
+stops its other map processes when one fails, and that a logo file cut short stops the build.
 
 A new listing with no original package (Hwy 46 and Coughran Road and IH-10 and FM 1518, Matt
 Howard 2026-11-11) needs `data/<uid>.json` from the broker's intake form (with `"pages": []`), a
@@ -254,8 +256,11 @@ label and dot, and `dropped`.
   proves every page's text is unchanged. It replaces every image on that page that has the map's
   size and the displayed map's pixels, and proves none of them still holds the old map: a package
   saved again after an earlier swap can list an identical copy of the map that is not drawn, and
-  PyMuPDF then names that copy (5001 Walzem Road, 2026-11-16). `python3 build/test_swap_area_map.py`
-  checks both cases.
+  PyMuPDF then names that copy (5001 Walzem Road, 2026-11-16). Since 2026-12-29 it writes the new map
+  into those images in place, so a swap leaves no undrawn copy or spare content stream behind it; it
+  refuses a map drawn from other inputs than today's (the stamp against the job `make_jobs.py` would
+  build now); and another page stops it only if that page draws the map, not if it merely shares the
+  map page's resources. `python3 build/test_swap_area_map.py` checks each case.
 
 ### What ties a logo to its dot, and the records behind the checks (2026-11-17)
 

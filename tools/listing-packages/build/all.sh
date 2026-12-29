@@ -7,6 +7,8 @@ python3 build/extract.py
 python3 build/flood_verdicts.py
 python3 build/make_jobs.py
 pids=()
+# A map process that fails ends this script; the others must not run on (#292).
+trap 'kill "${pids[@]}" 2>/dev/null || true' EXIT
 for k in 0 1 2; do node build/maps.mjs "build/jobs-$k.json" & pids+=($!); done
 for p in "${pids[@]}"; do wait "$p"; done
 python3 build/postfix.py

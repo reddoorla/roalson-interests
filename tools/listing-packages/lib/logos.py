@@ -7,6 +7,8 @@ not listed keeps its name and pin.
 """
 import hashlib, json, math, os, re
 
+from PIL import Image
+
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 SPEC = os.path.join(ROOT, 'build', 'logos.json')
 
@@ -23,6 +25,12 @@ def _index(spec_path=SPEC):
         f = os.path.join(ROOT, lg['file'])
         if not os.path.exists(f):
             raise SystemExit(f"{lg['file']}: listed in build/logos.json but missing; run build/logos.py")
+        # Chromium draws a PNG cut short in a copy, blank or in part, with no error (#375); PIL refuses it.
+        try:
+            with Image.open(f) as im:
+                im.load()
+        except (OSError, SyntaxError) as e:
+            raise SystemExit(f"{lg['file']}: not a whole image file ({e}); run build/logos.py or restore it")
         sha = hashlib.sha1(open(f, 'rb').read()).hexdigest()[:12]
         for n in lg['names']:
             k = norm(n)
