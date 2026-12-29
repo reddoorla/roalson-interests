@@ -68,8 +68,9 @@ Checks:
       the drawn box; (round 5) a logo with no drawn box recorded, and two logos drawn on one spot; (round 6) two logos sharing
       one mark, and a logo with no mark beside a name label on its spot.
   12. drawn() (#386): every logo in the renders above has its file's pixels at its recorded box. Controls on
-      Dove Canyon and Kingsville: a record 1 px off, a line across the logo, another logo's file and a blank
-      box each fail, for every logo there.
+      Dove Canyon and Kingsville, each failing for every logo there: a record 1 px off or of another shape, a
+      line across it or along an edge, a small spot, a pale wash, a blank box, another logo's file, a file
+      with nothing to see, and an image that ends halfway down it.
   9. In every render above, no logo overlaps a count or its dot, an intersection label or ring, the
      pin, another business's label, or any business dot: maps.mjs records each one's final box in
      boxes.json (`marks`), since they are HTML or a circle layer that `under` cannot see. No logo's
@@ -97,6 +98,8 @@ LONG = 'Test Business With A Name Far Too Long To Fit Anywhere On This Map, Whic
 TARGET = 'The Home Depot'
 MAGENTA = (255, 0, 255)
 JITTER = 32
+# drawn(): a logo's pixels against its file's. Both are far above the 0 every good map measures.
+FAINT, SPOT = 8, 4
 # How far a box may sit from the point it labels with no leader line, as maps.mjs's place() decides it
 # (`near`): 9 px for a business (logo or name), 12 for a count or an intersection label. Measured from the
 # point to the box's nearest point, as place() measures it.
@@ -324,7 +327,7 @@ def ties(d):
         if not all(k in b for k in 'ltrb'):
             continue
         # Its own dot, drawn (#388): near_dots() excuses a dot at `dot`, and nothing said one was there.
-        n = sum(m['kind'] == 'biz-dot' and math.hypot((m['l'] + m['r']) / 2 - b['dot'][0], (m['t'] + m['b']) / 2 - b['dot'][1]) < 0.5 for m in marks)
+        n = sum(m['kind'] == 'biz-dot' and m.get('name') == b['name'] and math.hypot((m['l'] + m['r']) / 2 - b['dot'][0], (m['t'] + m['b']) / 2 - b['dot'][1]) < 0.5 for m in marks)
         if n != 1:
             out.append((i, f'its own dot drawn {n} times, not once'))
         # A name label too (review round 3): its record is the drawn box and its line was measured from the
@@ -347,10 +350,11 @@ def ties(d):
 
 def drawn(pngs):
     """{png: (business index, finding) pairs} for each logo whose pixels are not its file's (#386): moved, resized,
-    covered or another file. build/logo_sheet.mjs draws each file alone at its recorded box, in the same browser,
-    and the two are compared inside the box. Measured 2026-12-29 on all 26 maps: 70 of 70 logos differ in 0
-    pixels, and a logo 1 CSS px off or 5% larger in at least 680. Each is drawn at its recorded width and at
-    1/64 px less, the browser's layout unit: Costco at Dove Canyon needs the second."""
+    distorted, covered, cut off by the image's edge, another file, or a file with nothing to see.
+    build/logo_sheet.mjs draws each file alone at its recorded box, in the same browser, and the two are compared
+    over the whole box. Measured 2026-12-29: on all 26 maps, all 70 logos differ in 0 pixels at any tolerance, so
+    more than SPOT pixels off by more than FAINT fails. Each is drawn at its recorded width and at 1/64 px less,
+    the browser's layout unit: Costco at Dove Canyon needs the second."""
     root = os.path.dirname(HERE)
     out = {p: [] for p in pngs}
     recs = {p: json.load(open(p + '.boxes.json')) for p in pngs}
@@ -371,10 +375,21 @@ def drawn(pngs):
             for i, b in enumerate(d['businesses']):
                 if b['kind'] != 'logo':
                     continue
-                y0, y1, x0, x1 = (int(round(v * d['dpr'])) for v in (b['t'] + 1, b['b'] - 1, b['l'] + 1, b['r'] - 1))
-                y1 = min(y1, got.shape[0])
-                off = min(int((np.abs(got[y0:y1, x0:x1] - w[y0:y1, x0:x1]).max(axis=2) > JITTER).sum()) for w in want)
-                if off > 40:
+                k = d['dpr']
+                x0, y0, x1, y1 = math.ceil(b['l'] * k) + 1, math.ceil(b['t'] * k) + 1, math.floor(b['r'] * k) - 1, math.floor(b['b'] * k) - 1
+                if x0 < 0 or y0 < 0 or x1 > got.shape[1] or y1 > got.shape[0]:
+                    out[p].append((i, 'cut off by the edge of the image'))
+                    continue
+                fw, fh = Image.open(os.path.join(root, b['logo'])).size
+                shape = (b['r'] - b['l'] - 8) / (b['b'] - b['t'] - 6) / (fw / fh)
+                if abs(shape - 1) > 0.01:
+                    out[p].append((i, f"drawn {shape:.2f} times as wide for its height as its file"))
+                    continue
+                if (want[0][y0:y1, x0:x1].min(axis=2) < 200).mean() < 0.02:
+                    out[p].append((i, 'its file has nothing to see'))
+                    continue
+                off = min(int((np.abs(got[y0:y1, x0:x1] - w[y0:y1, x0:x1]).max(axis=2) > FAINT).sum()) for w in want)
+                if off > SPOT:
                     out[p].append((i, f'not drawn as its file ({off} pixels differ)'))
     return out
 
@@ -523,34 +538,55 @@ def sizes():
 
 
 def pixel_controls(pngs, t):
-    """drawn() fails every logo of `pngs` when the map or its record is wrong in one of four ways."""
-    todo, made = {}, []
+    """drawn() fails every logo of `pngs` when the map, its record or the file is wrong in any of these ways."""
+    white = os.path.join(t, 'white.png')
+    Image.new('RGB', (200, 100), (250, 250, 250)).save(white)
+    G = (101, 35, 35)
+
+    def wash(m, box):
+        m.paste(Image.blend(m.crop(box), Image.new('RGB', (box[2] - box[0], box[3] - box[1]), G), 0.12), box[:2])
+
+    ways = {
+        '1 px off': lambda m, b, q, k: b.update(l=b['l'] + 1, r=b['r'] + 1),
+        'a line across': lambda m, b, q, k: ImageDraw.Draw(m).line(q, fill=G, width=3),
+        'a line along its top edge': lambda m, b, q, k: ImageDraw.Draw(m).line([q[0], q[1] + 3, q[2], q[1] + 3], fill=G, width=3),
+        'a line along its left edge': lambda m, b, q, k: ImageDraw.Draw(m).line([q[0] + 3, q[1], q[0] + 3, q[3]], fill=G, width=3),
+        'a 6 px spot': lambda m, b, q, k: m.paste(MAGENTA, [(q[0] + q[2]) // 2 - 3, (q[1] + q[3]) // 2 - 3, (q[0] + q[2]) // 2 + 3, (q[1] + q[3]) // 2 + 3]),
+        'a 12% wash': lambda m, b, q, k: wash(m, q),
+        'blank': lambda m, b, q, k: m.paste((255, 255, 255), q),
+        'a file with nothing to see': lambda m, b, q, k: (m.paste((255, 255, 255), q), b.update(logo=white, r=b['l'] + 8 + 2 * (b['b'] - b['t'] - 6))),
+        'recorded 4 px too short': lambda m, b, q, k: b.update(b=b['b'] - 4),
+        'another file': None,
+        'cut off by the image': None,
+    }
+    todo = {}
     for p in pngs:
         im, d = Image.open(p).convert('RGB'), json.load(open(p + '.boxes.json'))
-        L, k = [b for b in d['businesses'] if b['kind'] == 'logo'], d['dpr']
-        files = [b['logo'] for b in L]
-        for what in ('1 px off', 'a line across', 'blank', 'another file'):
+        k = d['dpr']
+        for what, spoil in ways.items():
             m, r = im.copy(), json.loads(json.dumps(d))
             R = [b for b in r['businesses'] if b['kind'] == 'logo']
-            for i, b in enumerate(L):
-                if what == '1 px off':
-                    R[i]['l'] += 1
-                    R[i]['r'] += 1
-                elif what == 'a line across':
-                    ImageDraw.Draw(m).line([b['l'] * k, b['t'] * k, b['r'] * k, b['b'] * k], fill=(101, 35, 35), width=3)
-                elif what == 'blank':
-                    m.paste((255, 255, 255), [round(b[q] * k) for q in 'ltrb'])
-                else:
-                    R[i]['logo'] = files[(i + 1) % len(files)]
-            q = os.path.join(t, f'px-{len(made)}.png')
+            files = [b['logo'] for b in R]
+            want = len(R)
+            for i, b in enumerate(R):
+                if spoil:
+                    spoil(m, b, [round(b[q] * k) for q in 'ltrb'], k)
+                elif what == 'another file':
+                    b['logo'] = files[(i + 1) % len(files)]
+            if what == 'cut off by the image':
+                low = max(R, key=lambda b: b['b'])
+                cut = round((low['t'] + low['b']) / 2 * k)
+                want = sum(b['b'] * k > cut + 3 for b in R)
+                m = m.crop((0, 0, m.width, cut))
+            q = os.path.join(t, f'px-{len(todo)}.png')
             m.save(q)
             json.dump(r, open(q + '.boxes.json', 'w'))
-            made.append(q)
-            todo[q] = (what, len(L))
-    got = drawn(made)
-    for what in ('1 px off', 'a line across', 'blank', 'another file'):
-        n = [(len(got[q]), len_) for q, (w, len_) in todo.items() if w == what]
-        check(all(a == b and b > 1 for a, b in n), f'12. {what}: every logo fails ({n} found of drawn, per map)')
+            todo[q] = (what, want)
+    got = drawn(list(todo))
+    for what in ways:
+        # The shape rule by its own words: such a record fails on its pixels too.
+        n = [(sum('as wide for its height' in m or what != 'recorded 4 px too short' for _, m in got[q]), want) for q, (w, want) in todo.items() if w == what]
+        check(all(a == b and b > 0 for a, b in n), f'12. {what}: every such logo fails ({n} found of drawn, per map)')
 
 
 def instrument():
@@ -646,6 +682,7 @@ def instrument():
         'the logo\'s own box (its drawn mark, recorded once)': (run(), False),
         'a logo whose own dot is not drawn (#388)': (run(nodots=True), True),
         'a logo whose own dot is drawn twice (#388)': (run(marks=[dot]), True),
+        'two businesses at one point, each with its dot': (run(others=[{'name': n, 'kind': 'name', 'l': 300, 't': 150, 'r': 340, 'b': 170, 'dot': [320, 178]} for n in 'UV'], marks=[{'kind': 'biz', 'l': 300, 't': 150, 'r': 340, 'b': 170}] * 2), False),
         'a logo line in segs twice (#389)': (run(segs=[[100, 100, 200, 100]], owners=False), True),
         'no segs recorded': (run(drop='segs'), True),
         'no line_under recorded': (run(line_under=None), True),

@@ -227,7 +227,8 @@ label and dot, and `dropped`.
   - `overlaps()` itself, on hand-made records whose answers are known (check 11);
   - every logo has the pixels of its own file at its recorded box (check 12, `drawn()`): since 2026-12-29
     `build/logo_sheet.mjs` draws each file alone in the same browser and the two are compared, and a
-    logo 1 px off, covered by a line, blank or swapped for another file fails;
+    logo 1 px off, out of shape, covered even by a small spot or a pale wash, blank, cut off by the image's
+    edge or swapped for another file fails;
   - `build/make_jobs.py`'s `site_jobs`, the real path into a job, carries Erik's sizes and `siteLine`;
   - the sizes in `build/logo-sizes.json`, including that UTSA, H-E-B and La Michoacana stay at 22 px
     on 402 W. Nueva, and that a logo given 28 px draws 28 px tall;
