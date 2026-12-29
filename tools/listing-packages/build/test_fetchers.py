@@ -20,6 +20,8 @@ Exits 1 on any failure.
 """
 import contextlib, io, json, os, stat, sys, tempfile
 
+from shapely.geometry import shape
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
@@ -125,7 +127,7 @@ def fema(curl, tmp):
     ]:
         curl.answer({'type': 'FeatureCollection', 'features': feats})
         _, stop, out = run(flood_verdicts.main)
-        check(stop and 'not mapped' in stop and UID in stop and not os.path.exists(verdicts), f'F. {what}: stops ({(stop or out).strip()[:120]})')
+        check(stop and 'not in an A, V or X zone' in stop and UID in stop and not os.path.exists(verdicts), f'F. {what}: stops ({(stop or out).strip()[:120]})')
         for f in cache():
             os.remove(os.path.join(flood.CACHE, f))
     curl.answer({'type': 'FeatureCollection', 'features': [zone('AE', None, 0.05, -0.05), zone('X', 'AREA OF MINIMAL FLOOD HAZARD', 0.05, 0.05), zone('D', None, 0.002, 0.01)]})
@@ -142,7 +144,8 @@ def fema(curl, tmp):
 
 def txdot(curl):
     make_jobs.verdicts.setdefault(UID, {'verdict': ''})
-    mapjobs.flood_geojson = lambda *a: {'features': [], '_zones': [['X', None]], '_dfirm': []}
+    sites_asked = []
+    mapjobs.flood_geojson = lambda *a: sites_asked.append(a[4]) or {'features': [], '_zones': [['X', None]], '_dfirm': []}
     # The tiles are not under test, and need the network.
     mapjobs.businesses = lambda *a, **k: ([], [])
     mapjobs.forced = lambda uid: {}
@@ -165,6 +168,7 @@ def txdot(curl):
     J, stop, _ = run(site_jobs)
     check(not stop and 'traffic.jpg' in names(J) and curl.calls == 1, f'T. an old cached [] is asked again ({stop or names(J)}, {curl.calls} call)')
     J, stop, _ = run(site_jobs)
+    check(sites_asked[-1] is not None and sites_asked[-1].equals(shape(SITE['geom'])), 'F. the flood map asks about the whole site, as the verdict does')
     check(not stop and 'traffic.jpg' in names(J) and curl.calls == 1 and len(json.load(open(old))) == 1, f'T. control: a good answer is cached and asked once ({stop or names(J)})')
 
 

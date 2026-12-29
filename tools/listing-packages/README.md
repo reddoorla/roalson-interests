@@ -62,7 +62,8 @@ Chromium must also trust the egress proxy CA (`~/.pki/nssdb`, see issue #164).
    The TxDOT and FEMA caches in `geo/traffic/` and `geo/flood/` are keyed by the query point.
    A query that fails four times, or is cut off at the server's limit, stops the build and caches
    nothing (`lib/arcgis.py`). So does a site that FEMA's A, V and X zones do not cover: FEMA maps Zone X
-   as a zone too, so a gap, a Zone D or an AREA NOT INCLUDED is a place nobody has rated. Until
+   as a zone too, so a gap, a Zone D or an AREA NOT INCLUDED is a place nobody has rated
+   (that answer is cached: delete its file in `geo/flood/` once FEMA has rated the place). Until
    2026-12-29 a failed FEMA query printed "Zone X, minimal flood hazard"
    and a failed TxDOT one quietly cost the listing its traffic map. A listing that truly has no TxDOT
    station gets the plain Area Map, and the run says so. `python3 build/test_fetchers.py` tests all of

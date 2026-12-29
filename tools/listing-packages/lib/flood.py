@@ -1,6 +1,7 @@
 import json,math,os,re
 from shapely.geometry import Point,box,mapping,shape
 from shapely.ops import unary_union
+from shapely.validation import make_valid
 from arcgis import query
 NFHL="https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28/query"
 CACHE=os.path.join(os.path.dirname(__file__),'..','geo','flood')
@@ -23,7 +24,7 @@ def flood_geojson(key,lat,lon,half_m,site=None):
     if not out['_zones']: raise SystemExit(f'{key}: FEMA has no flood zone of any kind mapped within {half_m} m of {lat:.6f},{lon:.6f}, not even Zone X, so there is no flood exhibit to print')
     site=site or Point(lon,lat).buffer(0.0003)
     gap=site.difference(shape(out['_mapped'])).area/site.area
-    if gap>=0.005: raise SystemExit(f"{key}: {gap:.1%} of the site is not mapped by FEMA as an A, V or X zone (zones nearby: {out['_zones']}), so nothing can be said of its flood hazard")
+    if gap>=0.005: raise SystemExit(f"{key}: {gap:.1%} of the site is not in an A, V or X zone within {half_m} m of its centre (zones there: {out['_zones']}), so nothing can be said of its flood hazard")
     return out
 def _fetch(key,lat,lon,half_m):
     p=os.path.join(CACHE,f'{key}@{lat:.6f},{lon:.6f},{half_m}.geojson')
@@ -34,7 +35,7 @@ def _fetch(key,lat,lon,half_m):
     env=json.dumps({'xmin':lon-dlon,'ymin':lat-dlat,'xmax':lon+dlon,'ymax':lat+dlat,'spatialReference':{'wkid':4326}})
     g=query(f'{key}: FEMA NFHL',NFHL,{'geometry':env,'geometryType':'esriGeometryEnvelope','inSR':4326,'spatialRel':'esriSpatialRelIntersects','outFields':'FLD_ZONE,ZONE_SUBTY,SFHA_TF,DFIRM_ID','returnGeometry':'true','outSR':4326,'geometryPrecision':6,'f':'geojson'},90)
     feats=[]; frame=box(lon-dlon,lat-dlat,lon+dlon,lat+dlat)
-    mapped=unary_union([shape(f['geometry']).buffer(0).intersection(frame) for f in g['features'] if studied(f['properties'])])
+    mapped=unary_union([make_valid(shape(f['geometry'])).intersection(frame) for f in g['features'] if studied(f['properties'])])
     for f in g['features']:
         c=classify(f['properties'])
         if c: f['properties']['cls']=c; feats.append(f)

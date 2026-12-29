@@ -1,4 +1,5 @@
 import json,math,sys,os
+from shapely.geometry import shape
 sys.path.insert(0,os.path.dirname(__file__))
 from flood import flood_geojson
 from traffic import stations
@@ -153,7 +154,7 @@ def jobs_for(uid,site,outdir,title,geom=None,cover=True,date='September 2026',ex
         J.append({'out':f'{outdir}/area.jpg','kind':'brand','pois':True,'width':W,'height':H,'dpr':2.5,'center':[lat,lon],**area,'polygon':poly,'pin':pin,'refs':xref,'scale':True,'north':True,'credit':CREDIT_BRAND})
     if only_traffic:
         return J,{'traffic':pick,'flood':None}
-    fl=flood_geojson(uid,lat,lon,1500)
+    fl=flood_geojson(uid,lat,lon,1500,shape(geom) if geom else None)
     fb={'bounds':bbox_geom(geom,pad_m=max(250,ext*0.6)),'padding':30,'maxZoom':17.4} if geom else {'zoom':16.2}
     J.append({'out':f'{outdir}/flood.jpg','kind':'aerial','labels':True,'width':W,'height':H,'dpr':2.5,'center':[lat,lon],**fb,'polygon':poly,'pin':None if geom else pin,
               'flood':{'type':'FeatureCollection','features':fl['features']},'legend':'__FLOOD__','scale':True,'north':True,'credit':'Imagery: USGS The National Map · Flood data: FEMA NFHL'})
