@@ -1,6 +1,6 @@
 // scripts/**/*.ts is outside svelte-check's program: `.svelte-kit/tsconfig.json`
 // includes src/, tests/, test/ and vite.config.*, and CI runs svelte-check
-// against the root tsconfig directly. So the tests of the seed, map and index
+// against the root tsconfig directly. So the tests of the map and index
 // scripts were transpiled by vitest and never type-checked (#168). This runs
 // `tsc` over scripts/tsconfig.json, which says what it checks and why its
 // `.mjs` stay out, and fails on any diagnostic — from `pnpm test`, which CI

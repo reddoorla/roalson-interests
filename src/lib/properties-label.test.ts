@@ -12,7 +12,7 @@ import { loadSiteConfig } from "$lib/site-config";
 // should be PROPERTIES, nothing else."
 //
 // The label lived in NINE places across four kinds of file — the site config
-// (menu, footer CTA, footer list), the seed, the Slice Machine mocks and the
+// (menu, footer CTA, footer list), the seed (since deleted), the mocks and the
 // dev fixtures — and the order in six lists. Fixing them one file at a time
 // is how one survives, so this walks every one of those sources and holds the
 // rule on all of them at once:
@@ -107,7 +107,6 @@ function sources(): Found[] {
     { source: "site-config nav.items", lists: pairsIn(config.nav.items) },
     { source: "site-config footer.cta.links", lists: pairsIn(config.footer.cta?.links ?? []) },
     { source: "site-config footer.nav", lists: pairsIn(config.footer.nav ?? []) },
-    { source: "scripts/seed/pages.json", lists: pairsIn(readJson("scripts/seed/pages.json")) },
     { source: "home-fixture homeFixture()", lists: pairsIn(homeFixture()) },
   ];
   const slices = resolve(root, "src/lib/slices");
@@ -135,8 +134,6 @@ describe('every link to /properties is labelled "Properties", and comes before /
       "site-config nav.items",
       "site-config footer.cta.links",
       "site-config footer.nav",
-      "scripts/seed/pages.json", // the hero's first button
-      "scripts/seed/pages.json", // the featured band's portfolio_label
       "home-fixture homeFixture()", // the hero's first button
       "home-fixture homeFixture()", // the featured band's portfolio_label
       "src/lib/slices/FeaturedProperties/mocks.json",
@@ -162,14 +159,13 @@ describe('every link to /properties is labelled "Properties", and comes before /
         )
         .map((list) => ({ source, targets: list.map((p) => p.target) })),
     );
-    // Six lists pair the two today: the menu, the footer CTA, the footer list,
-    // and the hero's buttons in the seed, the fixture and the mock.
+    // Five lists pair the two today: the menu, the footer CTA, the footer list,
+    // and the hero's buttons in the fixture and the mock.
     expect(shared.map((s) => s.source)).toEqual(
       expect.arrayContaining([
         "site-config nav.items",
         "site-config footer.cta.links",
         "site-config footer.nav",
-        "scripts/seed/pages.json",
         "home-fixture homeFixture()",
         "src/lib/slices/HomeHero/mocks.json",
       ]),
