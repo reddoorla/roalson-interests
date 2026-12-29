@@ -685,7 +685,7 @@ async function render(page, job, run) {
     await new Promise((res) => { if (map.loaded() && map.areTilesLoaded()) res(); else map.once('idle', res); });
     await new Promise((res) => setTimeout(res, 400));
     await new Promise((res) => { if (map.areTilesLoaded()) res(); else map.once('idle', res); });
-    return { zoom: map.getZoom(), center: map.getCenter(), dropped, boxes: out, marks, segs, scale, counts };
+    return { zoom: map.getZoom(), center: map.getCenter(), dropped, boxes: out, marks, segs, scale, counts, site };
   }, { job, style, GARNET, DUST, logos, LOGO_PX, LINE_MAX, runId: run.id });
   mkdirSync(dirname(job.out), { recursive: true });
   if (job.heightPx) {
@@ -817,7 +817,7 @@ for (const job of jobs) {
     // not pass them as a map with no leader lines. Checked before the rename, so the previous image is kept.
     if (job.businesses && !Array.isArray(r.segs)) throw new Error(`${job.out}: render() returned no segs; nothing is stamped`);
     renameSync(job.tmp, job.out);
-    if (job.businesses) writeFileSync(`${job.out}.boxes.json`, JSON.stringify({ width: job.width, height: job.height, ...(job.heightPx ? { heightPx: job.heightPx } : {}), dpr: job.dpr, businesses: r.boxes, dropped: r.dropped, marks: r.marks, segs: r.segs, siteLine: !!job.siteLine, counts: r.counts }, null, 1));
+    if (job.businesses) writeFileSync(`${job.out}.boxes.json`, JSON.stringify({ width: job.width, height: job.height, ...(job.heightPx ? { heightPx: job.heightPx } : {}), dpr: job.dpr, businesses: r.boxes, dropped: r.dropped, marks: r.marks, segs: r.segs, siteLine: !!job.siteLine, counts: r.counts, site: r.site }, null, 1));
     writeFileSync(stamp, spec);
     console.log('ok', job.out, `z=${r.zoom.toFixed(2)}`, `scale=${r.scale ?? '-'}`, `${Date.now() - t}ms`);
   } catch (e) {

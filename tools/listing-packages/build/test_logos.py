@@ -50,8 +50,8 @@ Checks:
      S      the Kingsville fixture with Whataburger at logo_px 28: its logo box is 28 px tall plus
             padding, where the K render (no logo_px, the 22 px default) draws it 22 px tall, and
             nothing protected lies under it.
-     L      in D (Dove Canyon at 22 px), Ross is drawn on a horizontal leader line (`via` == 'line',
-            the line level with its dot), with nothing protected under it.
+     L      in D (Dove Canyon at 22 px), Ross is drawn on a horizontal leader line at the ring's end spot
+            (`via` == 'ring', the line level with its dot), with nothing protected under it.
      G      build/test/fixture-comfort-job.json (IH 10 at 87, siteLine set): Love's, whose dot is inside
             the site, is drawn on a line that crosses the site outline, its logo box clear of the site.
             G0, the same job without siteLine: Love's keeps its name.
@@ -231,15 +231,16 @@ def overlaps(png, by_index=False):
         # No logo box over another leader line (review round 3, 2026-11-17): leader lines are SVG, which
         # `under` cannot see, and the pixel diff masks the logo box.
         for sg in d.get('segs', []):
-            if not (b.get('line') and all(abs(u - v) < 0.01 for u, v in zip(sg, b['line']))) and seg_in_rect(*sg, b, touch=True):
+            # A line's 1.2 px stroke must clear the logo's 1 px outline too (#376), so its middle stays 1.6 px off.
+            near = {'l': b['l'] - 1.55, 't': b['t'] - 1.55, 'r': b['r'] + 1.55, 'b': b['b'] + 1.55}
+            if not (b.get('line') and all(abs(u - v) < 0.01 for u, v in zip(sg, b['line']))) and seg_in_rect(*sg, near, touch=True):
                 out.append((i, "over a leader line"))
         for m in d['marks']:
             if m is owns[i]:
                 continue
-            # place() keeps 3 px around every label, count and pin, and a ring 1 px on two sides, so those
-            # need 1 px of air; dots
-            # are kept clear by under a pixel (a business dot by 0.2 px, a count dot by 0.5), so they
-            # need only not overlap.
+            # place() keeps 3 px around every label, count and pin, so those need 1 px of air. Dots need only not
+            # overlap here: ties() fails any dot whose centre is within LOGO_NEAR of the logo, which is more than
+            # the 1 px outline and 1 px of air #368 asks for, and approved() holds the ones Erik approved.
             g = 0 if m['kind'] in ('biz-dot', 'aadt-dot') else 1
             if m['l'] - g < b['r'] and m['r'] + g > b['l'] and m['t'] - g < b['b'] and m['b'] + g > b['t']:
                 out.append((i, f"over {m['kind']}"))
@@ -647,7 +648,8 @@ def instrument():
         # now a finding of its own ('a logo off its dot with no line', below).
         'one other logo, clear of it': (run(others=[{'name': 'U', 'kind': 'logo', 'l': 300, 't': 150, 'r': 340, 'b': 170, 'dot': [320, 178]}],
                                             marks=[{'kind': 'biz', 'l': 300, 't': 150, 'r': 340, 'b': 170}]), False),
-        'a leader line 1 px clear of the box': (run(segs=[[241, 60, 241, 140]]), False),
+        'a leader line 1 px clear of the box, on its outline': (run(segs=[[241, 60, 241, 140]]), True),
+        'a leader line 2 px clear of the box': (run(segs=[[242, 60, 242, 140]]), False),
         'a count under the box': (run(marks=[{'kind': 'aadt', 'l': 230, 't': 95, 'r': 260, 'b': 105}]), True),
         'a label 0.5 px from the box': (run(marks=[{'kind': 'label', 'l': 240.5, 't': 95, 'r': 270, 'b': 105}]), True),
         'a label 1.5 px from the box': (run(marks=[{'kind': 'label', 'l': 241.5, 't': 95, 'r': 270, 'b': 105}]), False),
@@ -899,8 +901,8 @@ def main():
               f"10S. Whataburger draws 28 px tall at logo_px 28 and 22 px by default, nothing protected under it (boxes {hs} and {hk} px with padding, under={ws and ws.get('under')})")
         ro = boxes(dv).get('Ross')
         flat = bool(ro) and bool(ro.get('line')) and abs(ro['line'][1] - ro['line'][3]) < 0.01
-        check(bool(ro) and ro['kind'] == 'logo' and ro.get('via') == 'line' and flat and ro.get('under') == [],
-              f"10L. Dove Canyon: Ross is a logo on a horizontal leader line, nothing protected under it (kind={ro and ro['kind']}, via={ro and ro.get('via')}, line={ro and ro.get('line')}, under={ro and ro.get('under')})")
+        check(bool(ro) and ro['kind'] == 'logo' and ro.get('via') == 'ring' and flat and abs(abs(ro['line'][2] - ro['line'][0]) - 56) < 0.01 and ro.get('under') == [],
+              f"10L. Dove Canyon: Ross is a logo on a horizontal leader line 56 px long, the ring's end spot (#366), nothing protected under it (kind={ro and ro['kind']}, via={ro and ro.get('via')}, line={ro and ro.get('line')}, under={ro and ro.get('under')})")
         lv, lv0 = boxes(gv).get("Love's"), boxes(g0).get("Love's")
         check(bool(lv) and lv['kind'] == 'logo' and lv.get('via') == 'line' and lv.get('under') == [] and any(i.startswith('site-') for i in lv.get('line_under', [])),
               f"10G. IH 10 at 87 (siteLine): Love's is a logo on a line across the site, its box clear of the site (kind={lv and lv['kind']}, via={lv and lv.get('via')}, under={lv and lv.get('under')}, line_under={lv and lv.get('line_under')})")
