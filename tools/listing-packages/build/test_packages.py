@@ -9,11 +9,12 @@ usage: python3 build/test_packages.py
   I  lib/intersection.py: a crossing with a motorway or trunk sorts before one between two primary roads,
      and an exit number (a motorway junction's point, not a line) is never a road.
   B  lib/pois.py: two featured names that read as one name stop the build.
-  A  build/all.sh: when one map process fails, the others are stopped before it exits.
+  A  build/all.sh: when any map process fails, the others are stopped at once, and a build that works signals
+     none.
   L  lib/logos.py: a logo file cut short stops the build.
 Exits 1 on any failure.
 """
-import json, os, re, shutil, stat, subprocess, sys, tempfile, time
+import json, os, re, shutil, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -112,26 +113,33 @@ def featured():
 
 
 def all_sh():
-    with tempfile.TemporaryDirectory() as t:
-        os.makedirs(os.path.join(t, 'tool', 'build'))
-        os.makedirs(os.path.join(t, 'bin'))
-        shutil.copy(os.path.join(HERE, 'all.sh'), os.path.join(t, 'tool', 'build'))
-        # python3 does nothing; maps.mjs fails on jobs-0 once the others are up, and those would run a minute.
-        stub = {'python3': 'exit 0', 'node': f'case "$2" in *jobs-0*) while [ "$(ls {t}/*.pid 2>/dev/null | wc -l)" -lt 2 ]; do sleep 0.05; done; exit 1;; *) echo $$ > {t}/$$.pid; exec sleep 60;; esac'}
-        for name, body in stub.items():
-            p = os.path.join(t, 'bin', name)
-            open(p, 'w').write(f'#!/bin/bash\n{body}\n')
-            os.chmod(p, os.stat(p).st_mode | stat.S_IXUSR)
-        r = subprocess.run(['bash', os.path.join(t, 'tool', 'build', 'all.sh')], env={**os.environ, 'PATH': os.path.join(t, 'bin') + os.pathsep + os.environ['PATH']},
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        pids = [int(f[:-4]) for f in os.listdir(t) if f.endswith('.pid')]
-        time.sleep(0.5)
-        # A stopped process no parent has reaped yet is a zombie (Z), which `kill -0` counts as running.
-        state = {p: subprocess.run(['ps', '-o', 'stat=', '-p', str(p)], capture_output=True, text=True).stdout.strip() for p in pids}
-        alive = [p for p, st in state.items() if st and not st.startswith('Z')]
-        for p in alive:
-            os.kill(p, 9)
-        check(r.returncode == 1 and len(pids) == 2 and not alive, f'A. a failed map process stops the other {len(pids)} (exit {r.returncode}, still running {len(alive)}, states {sorted(state.values())})')
+    """all.sh with stand-ins for python3 and node: the map process `bad` fails after a second, the others sleep."""
+    def go(bad, sleep=30):
+        with tempfile.TemporaryDirectory() as t:
+            os.makedirs(os.path.join(t, 'tool', 'build'))
+            os.makedirs(os.path.join(t, 'bin'))
+            shutil.copy(os.path.join(HERE, 'all.sh'), os.path.join(t, 'tool', 'build'))
+            stubs = {'python3': f'case "$1" in -c) echo u;; esac\nexit 0\n',
+                     'node': f'case "$2" in *jobs-{bad}.json) sleep 1; exit 3;; *jobs-*) echo $$ >> "{t}/pids"; exec sleep {sleep};; esac\n'}
+            for n, body in stubs.items():
+                p = os.path.join(t, 'bin', n)
+                open(p, 'w').write('#!/bin/bash\n' + body)
+                os.chmod(p, 0o755)
+            t0 = time.time()
+            r = subprocess.run(['bash', '-x', os.path.join(t, 'tool', 'build', 'all.sh')], capture_output=True, text=True, timeout=60,
+                               env={**os.environ, 'PATH': os.path.join(t, 'bin') + os.pathsep + os.environ['PATH']})
+            took = time.time() - t0
+            pids = open(os.path.join(t, 'pids')).read().split()
+            time.sleep(0.5)
+            # A killed orphan may stay a zombie (state Z) here, which is stopped all the same.
+            state = [subprocess.run(['ps', '-o', 'state=', '-p', p], capture_output=True, text=True).stdout.strip() for p in pids]
+            return r, took, state
+    for bad in (0, 2):
+        r, took, state = go(bad)
+        live = [x for x in state if x and x != 'Z']
+        check(r.returncode == 3 and len(state) == 2 and not live and took < 10, f'A. map process {bad} fails: the other 2 are stopped at once (exit {r.returncode}, {took:.0f} s, still running {len(live)})')
+    r, _, _ = go('none', 1)
+    check(r.returncode == 0 and 'assemble.py' in r.stderr and not re.search(r'^\+ kill', r.stderr, re.M), f'A. control: a build that works signals no process when it ends (exit {r.returncode})')
 
 
 def truncated():
