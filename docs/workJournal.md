@@ -14038,3 +14038,19 @@ What a visitor sees: a crisper map while it loads. Lands on `staging`.
 **The carousel measured outside Chromium (#32).** On a production build of `/`, with a mouse at 1280 and touch at 390, Pause held the slide past a whole lap in Chromium, WebKit and Firefox and turned into Play with focus on it, with no hydration warning. An arrow press also stopped the clock in all three. That last one is Playwright's WebKit on Linux, which focuses a pressed button; Safari does not, so there the next turn comes a lap later, as #151 accepted.
 
 What a visitor sees: nothing different, except where the browser blocks site data, where a reload, or a Back that loads the page again, now keeps their place. Two rare cases there land at the top: a Back without a load to a page seen before a reload, as before, and a reload after storage filled up mid-visit, which the old hand-back caught. Lands on `staging`.
+
+## 2026-12-29 — A failed FEMA or TxDOT query stops the package build (`claude/issue-cleanup-pkg-fetchers`)
+
+**A failure and an empty answer were the same value.** `flood_geojson()` returned `None` after four failures and its callers turned that into "no hazard features", which is exactly what a clean site looks like, so a FEMA outage printed "Zone X, minimal flood hazard" in a buyer's package (#352). `stations()` did the same with TxDOT and then cached the `[]`, so the listing lost its traffic map on every later run too (#365). Both now go through one function, `lib/arcgis.py`, which returns a whole answer or stops.
+
+**Two more members of the class, not in the issues.** An ArcGIS error body is valid JSON, so neither retry loop retried it. And an answer cut off at the server's limit has `features` and no error; it would have undercounted a flood share. Both stop now. `lib/geo.py`, an older fetcher that also turned a failure into an empty list, had no caller left and is deleted.
+
+**An empty FEMA answer is not good news either.** FEMA maps Zone X as a zone, so every mapped place returns at least one feature. All 25 listings do (1 to 6 kinds of zone each). No zone at all means FEMA has not mapped the place, and the build stops rather than say Zone X. The review found the same false sentence behind a non-empty answer: a Zone D site, or one in a gap beside a mapped zone, still read "Zone X, minimal flood hazard", and AREA NOT INCLUDED read as 100% in the 100-year area because it starts with an A. The A, V and X zones must now cover the site itself.
+
+**A map-only site refuses a field it does not read (#387).** `logo_line_across_site` now works there, and any other unread key stops the build, which is the general form of the bug.
+
+Known-good: with these changes all 101 map jobs and all 25 flood sentences are identical to `staging`'s, against the live services today. No package has to be rebuilt.
+
+Also found: the README's `npm i` line, run in `build/` on a fresh checkout, climbs to the site root and rewrites the site's `package.json` (it moved `maplibre-gl` from 6 to 5). It happened here, was reverted, and the line now makes `build/package.json` first.
+
+What a visitor sees: nothing. Lands on `staging`.

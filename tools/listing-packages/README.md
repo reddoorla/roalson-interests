@@ -20,7 +20,7 @@ public GIS services and prints with the pre-installed Chromium.
 | `build/plans.json`        | Per listing: cover source, the original pages carried over (surveys, plats, floor plans) and their crop, photos.                                 |
 | `review/`                 | Broker review notes (source of the Dropbox PDF) and both QA reports with fix status.                                                             |
 | `build/`                  | The renderer: `maps.mjs` (MapLibre maps), `pkg.py` (HTML), `flow.js` (spec/demographics pagination), `print.mjs`, `assemble.py`.                 |
-| `lib/`                    | Data fetchers: parcels, FEMA NFHL, TxDOT AADT, map job builder.                                                                                  |
+| `lib/`                    | Data fetchers: FEMA NFHL, TxDOT AADT, map job builder.                                                                                           |
 
 ## Sources, and what each may be used for
 
@@ -39,7 +39,8 @@ public GIS services and prints with the pre-installed Chromium.
 ## Regenerating
 
 Needs Python 3 with `pymupdf pillow shapely qrcode markdown numpy mapbox-vector-tile`, Node 22, and in `build/`
-a local `npm i playwright-core@1.56.1 maplibre-gl@5 qrcode` (gitignored). In a cloud container
+a local `echo '{"private":true}' > package.json && npm i playwright-core@1.56.1 maplibre-gl@5 qrcode`
+(gitignored; without that `package.json` npm walks up and rewrites the site's own). In a cloud container
 Chromium must also trust the egress proxy CA (`~/.pki/nssdb`, see issue #164).
 
 `build/all.sh` runs everything from a fresh checkout, in about 30 minutes:
@@ -59,6 +60,14 @@ Chromium must also trust the egress proxy CA (`~/.pki/nssdb`, see issue #164).
    its job spec matches the one stored beside it (`<map>.job.json`), so moving a pin re-renders
    that site's maps. The map style is not part of the spec: after a style change, pass `--force`.
    The TxDOT and FEMA caches in `geo/traffic/` and `geo/flood/` are keyed by the query point.
+   A query that fails four times, or is cut off at the server's limit, stops the build and caches
+   nothing (`lib/arcgis.py`). So does a site that FEMA's A, V and X zones do not cover: FEMA maps Zone X
+   as a zone too, so a gap, a Zone D or an AREA NOT INCLUDED is a place nobody has rated
+   (that answer is cached: delete its file in `geo/flood/` once FEMA has rated the place). Until
+   2026-12-29 a failed FEMA query printed "Zone X, minimal flood hazard"
+   and a failed TxDOT one quietly cost the listing its traffic map. A listing that truly has no TxDOT
+   station gets the plain Area Map, and the run says so. `python3 build/test_fetchers.py` tests all of
+   this offline, with a stand-in `curl`.
 5. `postfix.py`: patches the one no-data scan line in the USGS imagery at Seguin
    (`build/postfix.json`). Re-measure it if that site's framing ever changes.
 6. `pkg.py`, `print.mjs`, `assemble.py`: `out/pdf/<website title>.pdf`, with the original TREC
@@ -364,7 +373,7 @@ West's map at Erik's frame and to leave 211 and 87 without logos.
 
 `geo/map-only.json` lists such a site. `build/map_only.py` documents its fields: the SITE pin, the
 intersection, the businesses and a cap on them, the pinned TxDOT stations, a fixed `view` (center
-and zoom) and `height_px`. `make_jobs.py` builds only its Area Map with Traffic Counts, from the
+and zoom), `height_px` and `logo_line_across_site`. Any key it does not read stops the build. `make_jobs.py` builds only its Area Map with Traffic Counts, from the
 broker's Land ID outline in `geo/landid/<uid>.json`. The site is kept out of `geo/sites.json`, so
 the full-package steps never see it, and a uid in both files is refused. `maps.mjs` cuts the
 bottom rows off to `height_px`, never rescaling (a fractional screenshot clip returns 1723 rows and
