@@ -33,10 +33,14 @@ fi
 # 2. Dependencies.
 pnpm install --frozen-lockfile || failed+=("pnpm install")
 
-# 3. The Chromium the lockfile's @playwright/test pins, only where it is
-#    missing. CHROME_PATH points `pnpm map:home` at another one instead.
-if ! node -e 'process.exit(require("fs").existsSync(require("@playwright/test").chromium.executablePath()) ? 0 : 1)'; then
-  pnpm exec playwright install --with-deps chromium || failed+=("playwright install")
+# 3. The Chromium the lockfile's @playwright/test pins, installed only when it
+#    does not start. Launching it is the check, because a headless launch uses
+#    a second download that a look for the browser's own file would miss.
+#    CHROME_PATH points `pnpm map:home` at another browser instead.
+starts() { node -e 'require("@playwright/test").chromium.launch().then((b) => b.close()).catch(() => process.exit(1))'; }
+if ! starts; then
+  pnpm exec playwright install --with-deps chromium
+  starts || failed+=("Playwright's Chromium does not start")
 fi
 
 # 4. Chromium trusts the egress proxy's CA, or every HTTPS load in it fails
