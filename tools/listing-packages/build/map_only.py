@@ -14,6 +14,10 @@ frame and pixel size of the map it replaces:
   traffic_ids     the TxDOT stations whose counts his facts row quotes, in order (required)
   view            {"center": [lat, lon], "zoom": z}: a fixed frame instead of fitting the bounds
   height_px       the image height of his map, when it differs from the generator's 1725
+  logo_line_across_site  true lets a logo's horizontal leader line cross the site, as in geo/sites.json
+
+`package`, `decision` and any `*_note` are for the reader. Any other key stops the build, so a geo/sites.json
+field this file does not read is never ignored in silence (#387).
 
 The outline is the broker's Land ID polygon, geo/landid/<uid>.json, as build/apply_landid.py reads it.
 These sites are kept out of geo/sites.json so the full-package steps (flood verdicts, pkg.py,
@@ -26,12 +30,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, 'lib'))
 sys.path.insert(0, HERE)
-from mapjobs import jobs_for
+from mapjobs import jobs_for, site_line
 from apply_landid import parts_of
 from shapely.geometry import mapping
 from shapely.ops import unary_union
 
 PATH = os.path.join(ROOT, 'geo', 'map-only.json')
+KEYS = {'site', 'intersection', 'businesses', 'business_limit', 'manual_businesses', 'traffic_ids', 'view', 'height_px',
+        'logo_line_across_site', 'package', 'decision'}
 
 
 def load(sites, path=PATH):
@@ -44,6 +50,9 @@ def load(sites, path=PATH):
 
 def jobs(uid, s, outdir=None):
     """The one traffic-map job for a map-only site."""
+    unread = sorted(k for k in set(s) - KEYS if not k.endswith('_note'))
+    if unread:
+        sys.exit(f'geo/map-only.json: {uid} has keys build/map_only.py does not read: {unread}')
     if not os.path.exists(os.path.join(ROOT, 'geo', 'landid', f'{uid}.json')):
         sys.exit(f'{uid}: no geo/landid/{uid}.json; fetch the broker outline with build/fetch_landid.mjs first')
     _, polys = parts_of(uid)
@@ -54,5 +63,5 @@ def jobs(uid, s, outdir=None):
                     intersection=s.get('intersection'), featured=s.get('businesses', ()),
                     manual_businesses=s.get('manual_businesses', ()), traffic_ids=s['traffic_ids'],
                     traffic_view=s.get('view'), only_traffic=True, business_limit=s.get('business_limit', 6),
-                    height_px=s.get('height_px'))
+                    height_px=s.get('height_px'), logo_line_across_site=site_line(f'geo/map-only.json: {uid}', s))
     return J

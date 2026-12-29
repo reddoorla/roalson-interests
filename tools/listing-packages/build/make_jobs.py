@@ -1,7 +1,7 @@
 import json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, 'lib'))
-from mapjobs import jobs_for, choose_stations
+from mapjobs import jobs_for, choose_stations, site_line
 A = lambda *p: os.path.join(ROOT, *p)
 LEG = '''<b>FEMA Flood Hazard Zones</b>
 <div class="row"><span class="sw" style="background:rgba(18,69,122,.8)"></span>Regulatory floodway</div>
@@ -23,9 +23,7 @@ def site_jobs(uid, s):
     """One listing's map jobs and its meta (traffic stations, flood), as the build makes them. Imported
     by test_logos.py, so the per-listing logo sizes and the site line are tested on this path."""
     d = json.load(open(A('data', f'{uid}.json')))
-    # A boolean, not a truthy value (#381, 2026-11-17): the string "false" turned the site line on.
-    if not isinstance(s.get('logo_line_across_site', False), bool):
-        raise SystemExit(f"geo/sites.json: {uid} logo_line_across_site must be true or false, not {s['logo_line_across_site']!r}")
+    line = site_line(f'geo/sites.json: {uid}', s)
     geom = s['geom']
     if geom and geom['type'] == 'MultiPolygon':
         geom = {'type': 'MultiPolygon', 'coordinates': [p for p in geom['coordinates'] if len(p[0]) > 4]}
@@ -36,7 +34,7 @@ def site_jobs(uid, s):
     J, m = jobs_for(uid, site, A('maps', uid), title, geom=geom, cover=covers_needed.get(uid, True),
                     extra_pins=s.get('extra_pins'), pin_label=s.get('poly_label', 'Site'), intersection=s.get('intersection'), featured=s.get('businesses', ()),
                     aerial_notes=s.get('aerial_notes', ()), traffic_pad=s.get('traffic_pad', 0),
-                    manual_businesses=s.get('manual_businesses', ()), logo_line_across_site=s.get('logo_line_across_site', False),
+                    manual_businesses=s.get('manual_businesses', ()), logo_line_across_site=line,
                     exclude_businesses=s.get('exclude_businesses', ()))
     for j in J:
         if j['out'].endswith('/flood.jpg'):
@@ -57,8 +55,8 @@ def main(only):
         J, m, site = site_jobs(uid, s)
         jobs += J
         if uid not in meta:
-            fl = m['flood'] or {}
-            meta[uid] = {'flood_zones': fl.get('_zones', []), 'dfirm': [x for x in fl.get('_dfirm', []) if x], 'n_flood': len(fl.get('features', []))}
+            fl = m['flood']
+            meta[uid] = {'flood_zones': fl['_zones'], 'dfirm': [x for x in fl['_dfirm'] if x], 'n_flood': len(fl['features'])}
         meta[uid]['traffic'] = m['traffic']
         meta[uid]['site'] = site
     # Map-only sites (2026-11-13): build/map_only.py.
