@@ -39,8 +39,8 @@ const garnet75 = (page: Page) =>
 //     revised second line fits the column at 1040, and the flowed first line
 //     fits it at 1024.
 //
-// Nothing here asserts the CMS's words or the buttons' order; the seed's
-// value test (scripts/seed/pages.test.ts) and the fixture spec hold those.
+// Nothing here asserts the CMS's words or the buttons' order; the
+// fixture spec holds those.
 
 const HOME = "/";
 const band = '[data-slice-type="home_hero"] [data-nav-gate]';

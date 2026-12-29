@@ -22,7 +22,7 @@
  *
  * THE NUMBERS. Operator's call, 2026-09-22, from three framed options: centre
  * 29.62, -98.52 ("frame A"). The zooms were re-derived here from the 22 real
- * seeded coordinates (`scripts/seed/listings.json`) with this repo's own
+ * coordinates the listings launched with, using this repo's own
  * `clusterPoints`:
  *
  *                       in frame   own pin   inside a cluster
