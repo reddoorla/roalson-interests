@@ -298,6 +298,7 @@ async function booted(
   more: {
     onselect?: (id: string) => boolean | void;
     follow?: boolean;
+    points?: MapPoint[];
   } = {},
 ) {
   stubObservers();
@@ -1213,6 +1214,22 @@ describe("a pressed pin sends the camera straight to its listing (MarkUp, 2026-1
     expect(flights(record), "a millisecond short of the cap, still held").toHaveLength(1);
     elapse(1);
     expect(flights(record)).toHaveLength(2);
+  });
+
+  it("keeps the pressed pin out of a cluster while other cards go by (#288)", async () => {
+    const near = { ...points[0]!, id: "near", lat: points[0]!.lat + 0.003 };
+    const { props, view } = await booted("a", {
+      onselect: () => true,
+      points: [...points, near],
+    });
+    pressPin(view.container, "near");
+    cross(props, ["b"]);
+    expect(view.container.querySelector("[data-map-pin='near']")).not.toBeNull();
+    expect(view.container.querySelector("[data-map-cluster]")).toBeNull();
+    props.active = "near";
+    flushSync();
+    cross(props, ["b"]);
+    expect(view.container.querySelector("[data-map-cluster='2']"), "then as ever").not.toBeNull();
   });
 
   it("a second press replaces the first", async () => {

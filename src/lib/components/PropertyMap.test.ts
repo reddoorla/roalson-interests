@@ -1104,18 +1104,6 @@ describe("every other marker, while one is active", () => {
       expect(opacityOf(read.container.querySelector("[data-map-pin='b']"))).toBe(DIMMED_PIN_FILL);
     });
 
-    // The page scrolls to the pressed listing's card, and `active` is every
-    // card it passes on the way.
-    it("never takes in a pressed pin while the page is on its way to that card", async () => {
-      const props = { points: clustered, label: "Land", onselect: () => true };
-      const { view } = await booted({ ...props, active: "a" });
-      view.container.querySelector<HTMLButtonElement>("[data-map-pin='c']")!.click();
-      await view.rerender({ ...props, active: "b" });
-      await tick();
-      expect(view.container.querySelector("[data-map-pin='c']")).not.toBeNull();
-      expect(view.container.querySelector("[data-map-cluster='2']")).toBeNull();
-    });
-
     it("that does not hold it is dimmed, to the value that keeps its count legible", async () => {
       const { view } = await booted({ points: clustered, active: "b" });
       expect(opacityOf(view.container.querySelector("[data-map-cluster='2']"))).toBe(
