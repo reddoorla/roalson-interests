@@ -14078,3 +14078,22 @@ What a visitor sees: nothing now. The caption and "at the site" show the next ti
 **The strict map-only test had drifted from its map (#359, #374).** Its crowded list added Whataburger to an entry that already had it. And the case #359 proposed, one station pinned twice, now finds room for both labels, so the test pins it 14 times.
 
 What a visitor sees: nothing. Lands on `staging`.
+
+## 2026-12-29: the nine slices no page uses are gone from the code
+
+The operator's call (2026-12-23, Q45, reddoorla/reddoor-maintenance#1880): take
+them out of the editor's choices before Roalson edits its own site, and bring
+one back when it has a design. Checked in Prismic first: `home` is the only
+`page` document, it uses the other four, and no draft or release holds one of
+the nine. `Hero`, `MediaText`, `SectionGrid`, `RichText`, `TextColumns`,
+`Accordion`, `LeadText`, `Testimonial` and `CtaBanner` go, with the CSS only
+they used and their demos on `/dev/a11y-fixtures`.
+
+**Their models are still in Prismic, and that needs a hand after the
+promotion.** The CI push writes the shorter list of choices but never deletes a
+model, and the fleet's nightly sync writes a model only Prismic holds back into
+the repo as a PR. So the nine come back as a PR each night until the operator
+deletes them in Prismic.
+
+`page-load.test.ts` used `CtaBanner` to show that links get an address. It now
+reads the address off the page data; it still fails without `withDocumentLinks`.
