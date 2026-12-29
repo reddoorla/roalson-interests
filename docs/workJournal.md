@@ -14079,7 +14079,7 @@ What a visitor sees: nothing now. The caption and "at the site" show the next ti
 
 What a visitor sees: nothing. Lands on `staging`.
 
-## 2026-12-28: the seed loader is gone, and a cloud session has a setup script (#233, #208, #164)
+## 2026-12-29: the seed loader is gone, and a cloud session has a setup script (#233, #208, #164)
 
 The operator chose to delete `scripts/seed/` rather than bring it up to date
 (2026-12-26, item 3 of the home base's `seven-small-setup-choices`). Its state
