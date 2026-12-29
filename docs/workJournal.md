@@ -14098,3 +14098,22 @@ dev fixture to the seed's words, and there is no seed.
 hook. It is `scripts/cloud-setup.sh`, run by hand once after cloning.
 `pnpm map:home` takes a browser from `CHROME_PATH`; a path that does not exist
 fails the run, and the container's own Chromium drew both frames.
+
+## 2026-12-29: the nine slices no page uses are gone from the code
+
+The operator's call (2026-12-23, Q45, reddoorla/reddoor-maintenance#1880): take
+them out of the editor's choices before Roalson edits its own site, and bring
+one back when it has a design. Checked in Prismic first: `home` is the only
+`page` document, it uses the other four, and no draft or release holds one of
+the nine. `Hero`, `MediaText`, `SectionGrid`, `RichText`, `TextColumns`,
+`Accordion`, `LeadText`, `Testimonial` and `CtaBanner` go, with the CSS only
+they used and their demos on `/dev/a11y-fixtures`.
+
+**Their models are still in Prismic, and that needs a hand after the
+promotion.** The CI push writes the shorter list of choices but never deletes a
+model, and the fleet's nightly sync writes a model only Prismic holds back into
+the repo as a PR. So the nine come back as a PR each night until the operator
+deletes them in Prismic.
+
+`page-load.test.ts` used `CtaBanner` to show that links get an address. It now
+reads the address off the page data; it still fails without `withDocumentLinks`.
