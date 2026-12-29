@@ -19,6 +19,7 @@ calls, so the real code runs from the query to the exit. Every cache is a tempor
 Exits 1 on any failure.
 """
 import contextlib, io, json, os, stat, sys, tempfile
+from urllib.parse import urlsplit
 
 from shapely.geometry import shape
 
@@ -100,7 +101,7 @@ def fema(curl, tmp):
     for what, body, code in BROKEN:
         curl.answer(body, code)
         _, stop, out = run(flood_verdicts.main)
-        check(stop and 'hazards.fema.gov' in stop and UID in stop and curl.calls == 4 and not os.path.exists(verdicts) and not cache() and 'Zone X' not in out,
+        check(stop and urlsplit(stop.rsplit(': ', 1)[-1]).hostname == 'hazards.fema.gov' and UID in stop and curl.calls == 4 and not os.path.exists(verdicts) and not cache() and 'Zone X' not in out,
               f'F. {what}: stops after {curl.calls} tries, no verdict, no cache ({(stop or out)[:90]})')
     for what, body in [('top level', {**X, 'exceededTransferLimit': True}), ('in properties', {**X, 'properties': {'exceededTransferLimit': True}})]:
         curl.answer(body)
