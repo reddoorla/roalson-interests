@@ -162,7 +162,9 @@
   type MapInstance = InstanceType<MapEngine["Map"]>;
 
   const cameraActive = $derived(follow ? active : null);
-  const kept = $derived(follow ? null : active);
+  /** Never folded into a cluster, followed or not: a listing being read has its
+   *  own marked pin (#288). Until 2026-12-29 a map that follows folded it in. */
+  const kept = $derived(active);
 
   /** Every maplibre handler that moves the camera. The ones a map actually
    *  HAS are read off the instance at boot (`navigation`), not listed here —

@@ -14078,3 +14078,9 @@ What a visitor sees: nothing now. The caption and "at the site" show the next ti
 **The strict map-only test had drifted from its map (#359, #374).** Its crowded list added Whataburger to an entry that already had it. And the case #359 proposed, one station pinned twice, now finds room for both labels, so the test pins it 14 times.
 
 What a visitor sees: nothing. Lands on `staging`.
+
+## 2026-12-29: The photo band grows with the window, and the chosen listing keeps its pin (#37, #288)
+
+**The band jumped (#37).** It was 240px tall at every width up to 1023 and 800 at 1024, so a tablet showed a thin strip of the photo. It now grows in a straight line between the two: 472 at 768, 557 at 900, 636 at 1024, and 800 from 1280. The operator chose this on 2026-12-26. At 390 and at 1280 nothing changes. The photo itself is final too, so #37 closes.
+
+**A selected listing could vanish into a numbered circle (#288).** The pins are grouped by distance, and the selected one was grouped with the rest, so picking a listing from the list could leave the map showing only "3". The selected listing now sits out of the grouping and always has its own marked pin beside the circle, which counts the others. Two tests held the old behaviour and were rewritten. The other half of #288, two pins at almost the same spot, is accepted as it is.
