@@ -295,8 +295,12 @@ entry is what survives it.
   CI goes red on every PR with nothing pointing at the content change.
   `src/lib/legacy-redirects.ts` names listings too, but copes: an old package
   URL whose listing has no page goes to `/properties` (`orListing`).
+- **In a cloud session, run `bash scripts/cloud-setup.sh` once after cloning**,
+  before any agent starts: Node, dependencies, the pinned Chromium and the
+  proxy's certificate. No session hook can be committed here (`.claude/` is
+  ignored), so nothing runs it for you.
 - **This repository is public.** The client's marketing PDFs and photographs
-  go to Prismic, never into git (`.gitignore`, `/.feature-images/`).
+  go to Prismic, never into git.
 - **`tools/listing-packages/` is an offline tool**, not part of `pnpm build`:
   it regenerates the property packages (the listing PDFs). Its `README.md`
   says how.

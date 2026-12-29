@@ -14078,3 +14078,23 @@ What a visitor sees: nothing now. The caption and "at the site" show the next ti
 **The strict map-only test had drifted from its map (#359, #374).** Its crowded list added Whataburger to an entry that already had it. And the case #359 proposed, one station pinned twice, now finds room for both labels, so the test pins it 14 times.
 
 What a visitor sees: nothing. Lands on `staging`.
+
+## 2026-12-28: the seed loader is gone, and a cloud session has a setup script (#233, #208, #164)
+
+The operator chose to delete `scripts/seed/` rather than bring it up to date
+(2026-12-26, item 3 of the home base's `seven-small-setup-choices`). Its state
+files had lagged Prismic since 2026-09-22, and a later run would have staged the
+launch copy over what has been edited there since. Editing happens in Prismic.
+That also settles what was left of #208, a note inside one of the deleted files.
+
+Three tests read the folder as data, which is why this was not a plain delete.
+The old site's package URLs, by listing, are the one thing worth keeping: they
+moved to `tests/smoke/legacy-packages.json`, and swapping one uid in `PACKAGES`
+still turns `legacy-redirects.test.ts` red. The label rule lost its seed source
+and holds the other eight. `home-fixture.test.ts` is deleted: it only held the
+dev fixture to the seed's words, and there is no seed.
+
+`.claude/` is ignored here, so #164's setup script could never run as a session
+hook. It is `scripts/cloud-setup.sh`, run by hand once after cloning.
+`pnpm map:home` takes a browser from `CHROME_PATH`; a path that does not exist
+fails the run, and the container's own Chromium drew both frames.
