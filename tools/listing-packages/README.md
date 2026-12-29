@@ -59,8 +59,9 @@ Chromium must also trust the egress proxy CA (`~/.pki/nssdb`, see issue #164).
 4. `make_jobs.py`, then `maps.mjs`: every map, into `maps/<uid>/`. A map is skipped only when
    its job spec matches the one stored beside it (`<map>.job.json`), so moving a pin re-renders
    that site's maps. The map style is not part of the spec: after a style change, pass `--force`.
-   A map that could not load a tile, a glyph or an icon, or takes more than 25 minutes
-   (`MAP_JOB_MINUTES`), fails and keeps the old image (`python3 build/test_map_failures.py`).
+   A map whose request for a tile, a glyph or an icon failed or was refused, or that takes more than 25 minutes
+   (`MAP_JOB_MINUTES`), fails and keeps the old image (`python3 build/test_map_failures.py`). It cannot tell a
+   tile the server lost from an empty one: OpenFreeMap answers 200 with nothing in it for both, so look at the map.
    The TxDOT and FEMA caches in `geo/traffic/` and `geo/flood/` are keyed by the query point.
    A query that fails four times, or is cut off at the server's limit, stops the build and caches
    nothing (`lib/arcgis.py`). So does a site that FEMA's A, V and X zones do not cover: FEMA maps Zone X
@@ -166,7 +167,8 @@ a minor street may be covered on a bridge as anywhere else.
 Since 2026-12-29 labels and their lines keep off the site wherever another spot is free (#294), a logo keeps
 1 px of clear air between its outline and any dot (#368) and any leader line (#376), and nothing lies on the
 scale bar, the legend, the credit or the north arrow (#373). A logo in `build/logo-check-approved.json` is
-marked `tight` in its job and keeps the rules Erik approved it under. `python3 build/test_map_places.py` checks all
+marked `tight` in its job and keeps the older rules for its air from dots and for a line over its own name,
+which are the ones Erik's approval of it rests on. `python3 build/test_map_places.py` checks all
 of it on real maps and on nine crowded ones. The facts under a map quote only counts the map shows
 (`counts` in `<map>.boxes.json`, #292).
 

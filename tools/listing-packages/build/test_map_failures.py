@@ -4,7 +4,8 @@ usage: python3 build/test_map_failures.py
 
   F  The Hwy 46 fixture with one kind of request refused (MAP_FAIL): its vector tiles, its glyphs, its sprite and
      the tile index. Each fails the job, keeps the image that was there, removes the stamp and leaves no
-     temporary file. Before, it drew the map without them and stamped it.
+     temporary file. Before, it drew the map without them and stamped it. The same for a vector tile and a glyph
+     answered 404, which MapLibre takes for an empty tile and a missing letter.
   H  With its vector tiles never answered (MAP_HANG) and a limit of 0.1 minutes, the job fails the same way.
      Before, it waited for ever.
   G  Control: the same job with nothing refused renders and stamps.
@@ -51,6 +52,7 @@ def main():
     with tempfile.TemporaryDirectory() as t, ThreadPoolExecutor(3) as ex:
         bad = {'vector tiles': r'/planet/.*\.pbf', 'glyphs': r'/fonts?/', 'the sprite': r'sprite', 'the tile index': r'openfreemap\.org/planet$'}
         todo = {f'F. {k} refused': ex.submit(run, t, f'f{i}', [BASE], MAP_FAIL=v) for i, (k, v) in enumerate(bad.items())}
+        todo.update({f'F. {k} answered 404': ex.submit(run, t, f'n{i}', [BASE], MAP_FAIL=bad[k], MAP_FAIL_404='1') for i, k in enumerate(('vector tiles', 'glyphs'))})
         todo['H. vector tiles never answered'] = ex.submit(run, t, 'h', [BASE], MAP_HANG=r'/planet/.*\.pbf', MAP_JOB_MINUTES='0.1')
         good = ex.submit(run, t, 'g', [BASE, KINGSVILLE, miles(10.6), miles(11.6), miles(13.5)])
         for what, f in todo.items():

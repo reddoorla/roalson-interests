@@ -125,8 +125,8 @@ def forced(uid, path=OVERRIDES):
 
 def approved(uid):
     """The businesses whose logo build/logo-check-approved.json keeps beside another dot on `uid`'s map, as Erik
-    approved it (2026-11-17). maps.mjs places those by the rules they were approved under, not the later
-    ones (#366, #368), so they stay where they are."""
+    approved it (2026-11-17). maps.mjs keeps the older rules for their air from dots and for a line over
+    their own name (#366, #368), so they stay where they are."""
     p = os.path.join(ROOT, 'build', 'logo-check-approved.json')
     return set(json.load(open(p)).get('listings', {}).get(uid, {}))
 

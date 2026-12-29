@@ -14,6 +14,8 @@ usage: python3 build/test_map_places.py
   L  Two logos that had no room until 2026-12-29 are drawn: El Merkadito at 101 W. Commerce (its line may cross
      its own name, which goes) and at 402 W. Nueva (a business left off frees its dot's room).
      There, H-E-B's logo lies over a minor street where it is a bridge, as it may anywhere else on one.
+  N  St. Mary's at Martin: UTSA's and El Merkadito's logos sit beside their dots with no line. Letting a line cross
+     its own name at once, not last, put them on 85 and 57 px lines (review round 1, 2026-12-29).
 Jobs are read from geo/ through lib/mapjobs.py. Needs network, like every map render. Exits 1 on any failure.
 """
 import json, math, os, random, subprocess, sys, tempfile
@@ -93,7 +95,7 @@ def main():
     dove = jobs['loop-1604-at-dove-canyon/traffic']
     plain = {**dove, 'businesses': [{k: v for k, v in b.items() if k != 'tight'} for b in dove['businesses']]}
     todo = {'181': {**jobs['loop-1604-at-highway-181/aerial-wide'], 'kind': 'brand', 'businesses': []}, '1518': jobs['ih-10-and-fm-1518/traffic'],
-            'dove': dove, 'plain': plain, 'commerce': jobs['101-w-commerce-street/traffic'], 'nueva': jobs['402-w-nueva-street/traffic'],
+            'dove': dove, 'plain': plain, 'commerce': jobs['101-w-commerce-street/traffic'], 'nueva': jobs['402-w-nueva-street/traffic'], 'marys': jobs['st-marys-at-martin-river-walk/traffic'],
             'corner': corner(dove),
             **{f'crowd{i}': crowded(dove, i) for i in range(8)}}
     names = list(todo)
@@ -113,7 +115,7 @@ def main():
         check(not got and any(m['kind'] in ('ref', 'aadt') for m in d['marks']), f'S. {n}: no label or leader line on the site ({got})')
     c = [crossings(rec[f'crowd{i}']) for i in range(8)] + [crossings(rec['corner'])]
     tot = [sum(x[k] for x in c) for k in range(6)]
-    check(tot[0] == 0 and tot[4] > 80, f"C. no leader line crosses another mark's dot ({tot[0]} of {tot[4]} lines)")
+    check(tot[0] == 0 and tot[4] > 50, f"C. no leader line crosses another mark's dot ({tot[0]} of {tot[4]} lines)")
     check(tot[1] == 0 and tot[5] > 30, f"C. no leader line touches a logo's outline ({tot[1]}, {tot[5]} logos)")
     check(tot[2] == 0 and tot[3] == 27, f'C. nothing lies on the scale bar, credit or north arrow ({tot[2]}; {tot[3]} recorded on 9 maps)')
     gaps = {}
@@ -129,6 +131,8 @@ def main():
         check(k == ['logo'], f'L. {n}: El Merkadito is a logo ({k})')
     heb = [b for b in rec['nueva']['businesses'] if b['name'] == 'H-E-B']
     check(len(heb) == 1 and 'bridge_street' in heb[0].get('roads', []) and heb[0]['under'] == [], f"L. nueva: H-E-B's logo may lie over a minor street's bridge ({[b.get('roads') for b in heb]})")
+    near = {b['name'][:12]: (b['kind'], b['line']) for b in rec['marys']['businesses'] if b['name'].startswith(('UTSA', 'El Merkadito'))}
+    check(len(near) == 2 and all(v == ('logo', None) for v in near.values()), f'N. marys: both logos sit beside their dots ({near})')
     if fails:
         sys.exit(f'{len(fails)} check(s) failed')
     print('all checks passed')

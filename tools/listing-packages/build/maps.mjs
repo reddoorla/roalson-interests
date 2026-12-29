@@ -23,7 +23,7 @@ const LOGO_PX = 22;
 // until they get to open space"), in CSS px from its dot, on a 672 px map.
 const LINE_MAX = 200;
 // A render that takes longer than this has hung (#292): the slowest, an aerial map from an empty tile cache,
-// took 2 minutes on 2026-12-29, and one imagery tile gives up by itself after at most 18.
+// took 3 minutes on 2026-12-29, and one imagery tile gives up by itself after at most 18.
 const JOB_MINUTES = Number(process.env.MAP_JOB_MINUTES ?? 25);
 const GARNET = '#652323';
 const DUST = '#E8E1D1';
@@ -289,6 +289,10 @@ async function render(page, job, run) {
       // 2026-12-29). A logo never covers it at all: its `free` says so.
       const tries = [...cands.entries()].map(([i, c]) => [i, c, true]);
       if (site.length && !fromDot) tries.push(...[...cands.entries()].map(([i, c]) => [i, c, false]));
+      // Where the spot at its old name's end needs a line, a logo tries every spot beside its dot first: UTSA's at
+      // St. Mary's went to an 85 px line with room beside its dot (review round 1, 2026-12-29).
+      const lined = ([, [x, y]]) => Math.hypot(Math.max(x - pt.x, 0, pt.x - x - w), Math.max(y - pt.y, 0, pt.y - y - h)) > near;
+      if (air && first.length && lined(tries[0])) tries.sort((p, q) => lined(p) - lined(q));
       for (const [i, [x, y, tag], offSite] of tries) {
         const box = { l: x, t: y, r: x + w, b: y + h };
         if (box.l < 4 || box.t < 50 || box.r > W - 4 || box.b > H - 18) continue;
@@ -536,8 +540,8 @@ async function render(page, job, run) {
         pass++;
         for (const x of pending) if (await tryLogo(x)) x.pass = pass; else next.push(x);
         // Nothing more fits. A business with no room for its name or its logo is off the map, so its dot's room
-        // goes to the logos still waiting (#366), and only then are they done.
-        const off = next.length === n ? next.filter((x) => x.kind === 'none' && taken.includes(dotSlot.get(x.biz))) : [];
+        // goes to the logos still waiting (#366), one business at a time: the others waiting may fit there.
+        const off = next.length === n ? next.filter((x) => x.kind === 'none' && taken.includes(dotSlot.get(x.biz))).slice(0, 1) : [];
         off.forEach((x) => { freeDot(x.biz); leftOff.push(x); });
         pending = next.filter((x) => !off.includes(x));
         if (next.length === n && !off.length) break;
@@ -771,18 +775,20 @@ async function freshPage(d) {
     const [, id, why] = m.text().match(/^mapfail (\d+) (.*)/s) ?? [];
     if (currentJob && id === String(currentJob.id)) currentJob.error ??= why;
   });
-  // MapLibre raises no error for missing glyphs: it draws the road names in a local font instead (2026-12-29). A
-  // request the page itself cancels, as when the next job replaces it, is not a failure.
-  const glyphs = (r, why) => { if (currentJob && /\/fonts\/.*\.pbf/.test(r.url())) currentJob.error ??= `${why}: ${r.url()}`; };
-  p.on('requestfailed', (r) => { if (r.failure()?.errorText !== 'net::ERR_ABORTED') glyphs(r, r.failure()?.errorText); });
-  p.on('response', (r) => { if (r.status() >= 400) glyphs(r.request(), r.status()); });
+  // MapLibre raises no error for missing glyphs, which it replaces with a local font, nor for a tile answered 404,
+  // which it takes for an empty one (2026-12-29). A request the page itself cancels, as when the next job replaces
+  // it, is not a failure. A tile answered 200 or 204 with nothing in it is an empty tile: the server says no more.
+  const lost = (r, why) => { if (currentJob && /\.pbf(\?|$)/.test(r.url())) currentJob.error ??= `${why}: ${r.url()}`; };
+  p.on('requestfailed', (r) => { if (r.failure()?.errorText !== 'net::ERR_ABORTED') lost(r, r.failure()?.errorText); });
+  p.on('response', (r) => { if (r.status() >= 400) lost(r.request(), r.status()); });
   return p;
 }
 for (const d of dprs) {
   contexts[d] = await browser.newContext({ deviceScaleFactor: d });
   await contexts[d].route(/imagery\.nationalmap\.gov\/.*exportImage/, cachedNaip);
-  // For test_map_failures.py: requests that fail, and requests that are never answered.
-  if (process.env.MAP_FAIL) await contexts[d].route(new RegExp(process.env.MAP_FAIL), (r) => r.abort());
+  // For test_map_failures.py: requests that fail, or are answered 404 with MAP_FAIL_404, and requests that are
+  // never answered.
+  if (process.env.MAP_FAIL) await contexts[d].route(new RegExp(process.env.MAP_FAIL), (r) => (process.env.MAP_FAIL_404 ? r.fulfill({ status: 404, body: '' }) : r.abort()));
   if (process.env.MAP_HANG) await contexts[d].route(new RegExp(process.env.MAP_HANG), () => {});
   pages[d] = await freshPage(d);
 }
