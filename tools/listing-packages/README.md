@@ -429,7 +429,7 @@ his and the SITE pin within 0.4 px.
   - PNG bytes written to the `.jpg`;
   - a uid allowed in both files.
 
-  Any change to `maps.mjs` changes the renderer hash in every map's stamp. So the next `maps.mjs` run
+  Any change to `maps.mjs` or `tilejob.mjs` changes the renderer hash in every map's stamp. So the next `maps.mjs` run
   re-renders all 25 sites' maps from the tiles live that day, and until then `swap_area_map.py` refuses
   the maps rendered on 2026-11-12. The review PDFs delivered that day are not affected.
 
