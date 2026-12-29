@@ -330,7 +330,7 @@
        IT IS NOT THE ONLY THING KEEPING THE GATE OFF THE NETWORK, and the
        difference is worth writing down. PropertyListing and the featured
        bands below mount more maps, none of which takes this prop.
-       Measured on 2026-12-29, after nine demos left, loading this page under the gate's own
+       Measured on 2026-12-29, after eight demos left, loading this page under the gate's own
        reduced-motion emulation and waiting 8s without scrolling: **6 maps in
        the DOM, 0 booted, 0 requests to openfreemap or maplibre**, every one
        that is drawn at y >= 3532 and therefore nowhere near the fold — a map only

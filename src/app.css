@@ -49,10 +49,9 @@
        dust     on white       2.26:1  FAIL
 
      So brand dust CANNOT hold this template's `secondary` role. `secondary` is
-     a TEXT token here — the starter spends it on the footer copyright, form
-     field descriptions, slice eyebrows, the testimonial role line and the
-     contact intro, eight places in all — so assigning dust to it fails axe on
-     every page at once. It was caught exactly that way during this bootstrap:
+     a TEXT token here — the site spends it on form field descriptions, the
+     contact page's labels, the privacy notice and a listing's details — so
+     assigning dust to it fails axe on page after page. It was caught exactly that way during this bootstrap:
      the footer's "© 2026 Roalson Interests" went red at 1.97:1 (on the
      bootstrap off-white; 2.01:1 on today's).
 
