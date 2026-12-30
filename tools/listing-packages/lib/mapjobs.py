@@ -1,4 +1,5 @@
 import json,math,sys,os
+from shapely.geometry import shape
 sys.path.insert(0,os.path.dirname(__file__))
 from flood import flood_geojson
 from traffic import stations
@@ -48,6 +49,12 @@ def choose_stations(st,limit=7,sep=190):
         out.append(x)
         if len(out)>=limit: break
     return sorted(out,key=lambda x:x['d'])
+def site_line(where,s):
+    """`logo_line_across_site` of one site entry: a boolean, not a truthy value (#381, 2026-11-17: the string
+    "false" turned the site line on)."""
+    v=s.get('logo_line_across_site',False)
+    if not isinstance(v,bool): raise SystemExit(f'{where} logo_line_across_site must be true or false, not {v!r}')
+    return v
 def with_point(b,p):
     return [min(b[0],p['lat']),min(b[1],p['lon']),max(b[2],p['lat']),max(b[3],p['lon'])]
 def view_bounds(center,zoom,width,height):
@@ -64,7 +71,7 @@ def pinned_stations(uid,lat,lon,ids,radius=4000):
     """The TxDOT stations named in ids, in that order, labelled the way choose_stations labels them.
     A map-only site quotes these counts in its facts row, so a missing one stops the build."""
     found=stations(uid,lat,lon,radius)
-    if not found: raise SystemExit(f'{uid}: TxDOT returned no stations within {radius} m; if that was a failed query, delete its cache file in geo/traffic/ ({uid}@...) and run again')
+    if not found: raise SystemExit(f'{uid}: TxDOT has no stations within {radius} m')
     by={s['id']:s for s in found}
     missing=[i for i in ids if i not in by]
     if missing: raise SystemExit(f'{uid}: TxDOT stations {missing} not within {radius} m of the site')
@@ -142,14 +149,15 @@ def jobs_for(uid,site,outdir,title,geom=None,cover=True,date='September 2026',ex
         if only_traffic: tj['strict']=True
         J.append(tj)
     elif not only_traffic:
+        print(f'{uid}: no TxDOT station with a printable road name within 2600 m, so a plain Area Map with no traffic counts')
         area=near or {'zoom':15.0 if ext<400 else 14.4}
         J.append({'out':f'{outdir}/area.jpg','kind':'brand','pois':True,'width':W,'height':H,'dpr':2.5,'center':[lat,lon],**area,'polygon':poly,'pin':pin,'refs':xref,'scale':True,'north':True,'credit':CREDIT_BRAND})
     if only_traffic:
         return J,{'traffic':pick,'flood':None}
-    fl=flood_geojson(uid,lat,lon,1500)
+    fl=flood_geojson(uid,lat,lon,1500,shape(geom) if geom else None)
     fb={'bounds':bbox_geom(geom,pad_m=max(250,ext*0.6)),'padding':30,'maxZoom':17.4} if geom else {'zoom':16.2}
     J.append({'out':f'{outdir}/flood.jpg','kind':'aerial','labels':True,'width':W,'height':H,'dpr':2.5,'center':[lat,lon],**fb,'polygon':poly,'pin':None if geom else pin,
-              'flood':{'type':'FeatureCollection','features':fl['features']} if fl else None,'legend':'__FLOOD__','scale':True,'north':True,'credit':'Imagery: USGS The National Map · Flood data: FEMA NFHL'})
+              'flood':{'type':'FeatureCollection','features':fl['features']},'legend':'__FLOOD__','scale':True,'north':True,'credit':'Imagery: USGS The National Map · Flood data: FEMA NFHL'})
     if extra_pins:
         for j in J:
             if j['out'].endswith('location.jpg'): continue

@@ -1,9 +1,7 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render } from "@testing-library/svelte";
+import { describe, expect, it } from "vitest";
 import { NotFoundError, RepositoryNotFoundError } from "@prismicio/client";
 
 import { loadPage, type PageClient } from "./page-load";
-import CtaBanner from "$lib/slices/CtaBanner/index.svelte";
 
 const doc = {
   uid: "about",
@@ -84,9 +82,7 @@ describe("loadPage", () => {
 // link with no `url`, and `PrismicLink` — the slices' button, and the default
 // for every rich-text hyperlink — reads `url` alone: an <a> with no href.
 describe("loadPage — document links reach the page with an href", () => {
-  afterEach(() => cleanup());
-
-  it("renders a CTA and a rich-text link to documents at their routes", async () => {
+  it("resolves a CTA and a rich-text link to documents at their routes", async () => {
     const link = (type: string, uid: string) => ({
       link_type: "Document",
       id: uid,
@@ -128,12 +124,17 @@ describe("loadPage — document links reach the page with an href", () => {
       clientThat(async () => about),
       "about",
     );
-    const { getByRole } = render(CtaBanner, {
-      props: { slice: (page.data.slices as never[])[0] },
-    });
-    expect(getByRole("link", { name: "See the listing" }).getAttribute("href")).toBe(
-      "/properties/25331-ih-10-west",
-    );
-    expect(getByRole("link", { name: "partners" }).getAttribute("href")).toBe("/team/matt-howard");
+    // The URLs that the slice's button and its heading's hyperlink render as
+    // href. Asserted on the data, not a rendered slice, so the proof no longer
+    // depends on any slice component.
+    type LinkedSlice = {
+      primary: {
+        buttonLink: { url?: string };
+        heading: { spans: { data: { url?: string } }[] }[];
+      };
+    };
+    const [slice] = page.data.slices as unknown as LinkedSlice[];
+    expect(slice.primary.buttonLink.url).toBe("/properties/25331-ih-10-west");
+    expect(slice.primary.heading[0].spans[0].data.url).toBe("/team/matt-howard");
   });
 });

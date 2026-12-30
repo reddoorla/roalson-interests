@@ -20,7 +20,7 @@ public GIS services and prints with the pre-installed Chromium.
 | `build/plans.json`        | Per listing: cover source, the original pages carried over (surveys, plats, floor plans) and their crop, photos.                                 |
 | `review/`                 | Broker review notes (source of the Dropbox PDF) and both QA reports with fix status.                                                             |
 | `build/`                  | The renderer: `maps.mjs` (MapLibre maps), `pkg.py` (HTML), `flow.js` (spec/demographics pagination), `print.mjs`, `assemble.py`.                 |
-| `lib/`                    | Data fetchers: parcels, FEMA NFHL, TxDOT AADT, map job builder.                                                                                  |
+| `lib/`                    | Data fetchers: FEMA NFHL, TxDOT AADT, map job builder.                                                                                           |
 
 ## Sources, and what each may be used for
 
@@ -39,7 +39,8 @@ public GIS services and prints with the pre-installed Chromium.
 ## Regenerating
 
 Needs Python 3 with `pymupdf pillow shapely qrcode markdown numpy mapbox-vector-tile`, Node 22, and in `build/`
-a local `npm i playwright-core@1.56.1 maplibre-gl@5 qrcode` (gitignored). In a cloud container
+a local `echo '{"private":true}' > package.json && npm i playwright-core@1.56.1 maplibre-gl@5 qrcode`
+(gitignored; without that `package.json` npm walks up and rewrites the site's own). In a cloud container
 Chromium must also trust the egress proxy CA (`~/.pki/nssdb`, see issue #164).
 
 `build/all.sh` runs everything from a fresh checkout, in about 30 minutes:
@@ -58,13 +59,26 @@ Chromium must also trust the egress proxy CA (`~/.pki/nssdb`, see issue #164).
 4. `make_jobs.py`, then `maps.mjs`: every map, into `maps/<uid>/`. A map is skipped only when
    its job spec matches the one stored beside it (`<map>.job.json`), so moving a pin re-renders
    that site's maps. The map style is not part of the spec: after a style change, pass `--force`.
+   A map whose request for a tile, a glyph or an icon failed or was refused, or that takes more than 25 minutes
+   (`MAP_JOB_MINUTES`), fails and keeps the old image (`python3 build/test_map_failures.py`). It cannot tell a
+   tile the server lost from an empty one: OpenFreeMap answers 200 with nothing in it for both, so look at the map.
    The TxDOT and FEMA caches in `geo/traffic/` and `geo/flood/` are keyed by the query point.
+   A query that fails four times, or is cut off at the server's limit, stops the build and caches
+   nothing (`lib/arcgis.py`). So does a site that FEMA's A, V and X zones do not cover: FEMA maps Zone X
+   as a zone too, so a gap, a Zone D or an AREA NOT INCLUDED is a place nobody has rated
+   (that answer is cached: delete its file in `geo/flood/` once FEMA has rated the place). Until
+   2026-12-29 a failed FEMA query printed "Zone X, minimal flood hazard"
+   and a failed TxDOT one quietly cost the listing its traffic map. A listing that truly has no TxDOT
+   station gets the plain Area Map, and the run says so. `python3 build/test_fetchers.py` tests all of
+   this offline, with a stand-in `curl`.
 5. `postfix.py`: patches the one no-data scan line in the USGS imagery at Seguin
    (`build/postfix.json`). Re-measure it if that site's framing ever changes.
 6. `pkg.py`, `print.mjs`, `assemble.py`: `out/pdf/<website title>.pdf`, with the original TREC
    IABS page appended.
 
-To change a listing, edit `data/<uid>.json`.
+To change a listing, edit `data/<uid>.json`. `python3 build/test_packages.py` checks, offline, what the
+package pages say about traffic counts and surveys, the crossing and business lookups, that `all.sh`
+stops its other map processes when one fails, and that a logo file cut short stops the build.
 
 A new listing with no original package (Hwy 46 and Coughran Road and IH-10 and FM 1518, Matt
 Howard 2026-11-11) needs `data/<uid>.json` from the broker's intake form (with `"pages": []`), a
@@ -147,9 +161,16 @@ any logo on any of the 25 maps (measured 2026-11-12). Secondary and tertiary roa
 2026-11-16 (option B of reddoor-workspace
 `decisions/2026-11-16-1835-roalson-logo-placement-relax-which-protection.md`): with them
 protected, Walmart, Costco or Whataburger had a logo on 7 of the 15 maps that list one; without, 12. The rule matches `road_`, `bridge_` and `tunnel_secondary_tertiary` and their casings, which are
-the same roads. Secondary and tertiary ramps (`road_link`) stay protected, except on a bridge: the
-style's `bridge_link` never draws, so such a ramp draws as `bridge_secondary_tertiary` and a logo may
-cover it.
+the same roads. Secondary and tertiary ramps stay protected, on a bridge too since 2026-12-29 (#366). Since then
+a minor street may be covered on a bridge as anywhere else.
+
+Since 2026-12-29 labels and their lines keep off the site wherever another spot is free (#294), a logo keeps
+1 px of clear air between its outline and any dot (#368) and any leader line (#376), and nothing lies on the
+scale bar, the legend, the credit or the north arrow (#373). A logo in `build/logo-check-approved.json` is
+marked `tight` in its job and keeps the older rules for its air from dots and for a line over its own name,
+which are the ones Erik's approval of it rests on. `python3 build/test_map_places.py` checks all
+of it on real maps and on nine crowded ones. The facts under a map quote only counts the map shows
+(`counts` in `<map>.boxes.json`, #292).
 
 Logos are 22 px tall since 2026-11-16 (option C, Erik's pick; they were 28 px until then).
 `build/logo-sizes.json` holds that default and Erik's scales, each with a `why` quoting him:
@@ -168,6 +189,11 @@ logo still finds a place, since one that moves off its name's spot can free room
 and so was left off, now tries its logo too, with no allowance for roads, and gets its dot back if
 it fits.
 
+Since 2026-12-29 (#455), when the spot at the end of the business's old name needs a leader line, the spots
+beside the dot that need none come first. When that spot needs no line but the logo does not fit there,
+or the business had no name on the map, the older order stands, so a fixed spot with a line can still
+beat a free spot beside the dot.
+
 Last of all, a logo may sit out along a horizontal leader line from its dot, 60 to 200 px out, 4 px
 apart, right before left at each distance (Erik, 2026-11-16 3:00pm PT: "make the lines go horizontal
 until they get to open space"). The logo stays clear of everything any spot must. Its line, like every
@@ -177,10 +203,11 @@ cross the business's own name, which the logo replaces. `boxes.json` records wha
 `segs`), and the checks below fail on anything but the site where `siteLine` allows it. Such a logo records
 `via: 'line'`. Ross at Dove Canyon, Walmart at 11714 Perrin Beitel, H-E-B and Tuff Shed at 5930
 Bandera, NAPA at IH 10 at Scenic Loop, the Children's Hospital at 402 W. Nueva and Love's at IH 10 at
-87 place this way (measured 2026-11-16). A listing with `logo_line_across_site: true` in
+87 placed this way when measured on 2026-11-16 (Ross, Walmart at Perrin Beitel, Tuff Shed and the Children's Hospital take nearer spots since
+2026-12-29). A listing with `logo_line_across_site: true` in
 `geo/sites.json` (passed to the traffic job as `siteLine`) lets a horizontal line cross the site
 (its fill and outline); no other logo's line may, and no logo box may touch the site. (Label lines keep
-the older rule and are not checked against the site or symbols.) Only IH 10 at 87 has it, where Love's dot is inside
+the older rule: they avoid the site where they can, and are not checked against symbols.) Only IH 10 at 87 has it, where Love's dot is inside
 the site (the operator, 2026-11-16).
 
 With no room anywhere the business keeps its name (`logo … (no room; name kept)` in the
@@ -214,6 +241,10 @@ label and dot, and `dropped`.
     but for the site line; each logo's record is its drawn box (`biz` marks matched one to one over every business); every
     business's line, logo or name, is in `segs`;
   - `overlaps()` itself, on hand-made records whose answers are known (check 11);
+  - every logo has the pixels of its own file at its recorded box (check 12, `drawn()`): since 2026-12-29
+    `build/logo_sheet.mjs` draws each file alone in the same browser and the two are compared, and a
+    logo 1 px off, out of shape, covered even by a small spot or a pale wash, blank, cut off by the image's
+    edge or swapped for another file fails;
   - `build/make_jobs.py`'s `site_jobs`, the real path into a job, carries Erik's sizes and `siteLine`;
   - the sizes in `build/logo-sizes.json`, including that UTSA, H-E-B and La Michoacana stay at 22 px
     on 402 W. Nueva, and that a logo given 28 px draws 28 px tall;
@@ -239,7 +270,8 @@ label and dot, and `dropped`.
   leader line, a symbol, or the site (but for the site line). Since review round 3 (2026-11-17) it
   also fails on a logo box over another leader line, a record missing `segs` or a line's
   `line_under`, a logo file that would not decode, and (rounds 4 and 5) a logo whose record differs
-  from its drawn box or has none. Before that, a renderer that let a scaled logo over a count, the pin or
+  from its drawn box or has none. Since 2026-12-29 it also fails on a logo whose pixels are not its
+  file's (`drawn()`), whose own dot is not drawn exactly once, or whose line is in `segs` twice. Before that, a renderer that let a scaled logo over a count, the pin or
   a label passed it on four maps.
 - `python3 build/swap_area_map.py <uid> <their.pdf> <out.pdf>` puts the generator's current
   traffic map into a package Erik has edited by hand, replacing only that image. It refuses a stale
@@ -247,8 +279,11 @@ label and dot, and `dropped`.
   proves every page's text is unchanged. It replaces every image on that page that has the map's
   size and the displayed map's pixels, and proves none of them still holds the old map: a package
   saved again after an earlier swap can list an identical copy of the map that is not drawn, and
-  PyMuPDF then names that copy (5001 Walzem Road, 2026-11-16). `python3 build/test_swap_area_map.py`
-  checks both cases.
+  PyMuPDF then names that copy (5001 Walzem Road, 2026-11-16). Since 2026-12-29 it writes the new map
+  into those images in place, so a swap leaves no undrawn copy or spare content stream behind it; it
+  refuses a map drawn from other inputs than today's (the stamp against the job `make_jobs.py` would
+  build now); and another page stops it only if that page draws the map, not if it merely shares the
+  map page's resources. `python3 build/test_swap_area_map.py` checks each case.
 
 ### What ties a logo to its dot, and the records behind the checks (2026-11-17)
 
@@ -364,7 +399,7 @@ West's map at Erik's frame and to leave 211 and 87 without logos.
 
 `geo/map-only.json` lists such a site. `build/map_only.py` documents its fields: the SITE pin, the
 intersection, the businesses and a cap on them, the pinned TxDOT stations, a fixed `view` (center
-and zoom) and `height_px`. `make_jobs.py` builds only its Area Map with Traffic Counts, from the
+and zoom), `height_px` and `logo_line_across_site`. Any key it does not read stops the build. `make_jobs.py` builds only its Area Map with Traffic Counts, from the
 broker's Land ID outline in `geo/landid/<uid>.json`. The site is kept out of `geo/sites.json`, so
 the full-package steps never see it, and a uid in both files is refused. `maps.mjs` cuts the
 bottom rows off to `height_px`, never rescaling (a fractional screenshot clip returns 1723 rows and
@@ -380,8 +415,8 @@ his and the SITE pin within 0.4 px.
   - a station that is not near the site, an empty station list, or a listed business missing
     from the tiles stops the build;
   - a map-only map with no room for a listed business or a count is not written or stamped
-    (map-only jobs are `strict`). That is why Hwy 46 West lists four of the five businesses on
-    Erik's map: at his frame, Whataburger and The Home Depot do not both fit;
+    (map-only jobs are `strict`). With names only, Whataburger and The Home Depot do not both fit at
+    Erik's frame; with logos they do, and the render must then pass (2026-12-29);
   - a uid in both files is refused;
   - the cut is not a rescale, the `.jpg` path writes a JPEG of that size, and a `heightPx` taller
     than the map or not a whole number fails the render;
@@ -394,12 +429,13 @@ his and the SITE pin within 0.4 px.
   - the location map built too;
   - a missing station skipped, or a missing business only printed;
   - `strict` ignored in `maps.mjs`, or not set on a map-only job;
+  - the count arm of `strict` removed, or a business left in `dropped` after its logo found room;
   - the cap ignored;
   - a rescale instead of a cut;
   - PNG bytes written to the `.jpg`;
   - a uid allowed in both files.
 
-  Any change to `maps.mjs` changes the renderer hash in every map's stamp. So the next `maps.mjs` run
+  Any change to `maps.mjs` or `tilejob.mjs` changes the renderer hash in every map's stamp. So the next `maps.mjs` run
   re-renders all 25 sites' maps from the tiles live that day, and until then `swap_area_map.py` refuses
   the maps rendered on 2026-11-12. The review PDFs delivered that day are not affected.
 

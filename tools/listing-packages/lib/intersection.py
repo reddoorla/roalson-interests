@@ -72,7 +72,9 @@ def major_roads(lat, lon, radius_tiles=2, classes=MAJOR):
                 g = f['geometry']
                 parts = g['coordinates'] if g['type'] == 'MultiLineString' else [g['coordinates']] if g['type'] == 'LineString' else []
                 k = road_key(p)
-                if not k:
+                # A motorway junction is a point whose ref is its exit number: it is not a road, and it gave a
+                # road of that number the motorway's class (#292).
+                if not k or not parts:
                     continue
                 r = roads.setdefault(k, {'name': p.get('name'), 'ref': p.get('ref'), 'class': p['class'], 'lines': []})
                 r['lines'] += [LineString([_lonlat(x, y, a, b, Z, ext) for a, b in part]) for part in parts if len(part) > 1]
@@ -94,7 +96,7 @@ def crossings(lat, lon, radius_tiles=2, classes=MAJOR):
         rank = classes[a['class']] + classes[b['class']]
         out.append({'lat': round(pt.y, 6), 'lon': round(pt.x, 6), 'm': round(meters((pt.y, pt.x), site)), 'rank': rank,
                     'a': a['ref'] or a['name'], 'b': b['ref'] or b['name'], 'a_class': a['class'], 'b_class': b['class']})
-    return sorted(out, key=lambda r: (r['rank'] < 4, r['m']))
+    return sorted(out, key=lambda r: (not {'motorway', 'trunk'} & {r['a_class'], r['b_class']}, r['m']))
 
 
 if __name__ == '__main__':

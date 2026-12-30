@@ -24,6 +24,47 @@ sys.path.insert(0, os.path.join(ROOT, 'lib'))
 from logos import forced  # noqa: E402
 
 
+def job_now(uid):
+    """The traffic-map job the inputs on disk give `uid` today, as build/make_jobs.py builds it."""
+    import make_jobs, map_only  # beside this file; make_jobs first, so `logos` stays lib/logos.py
+    only = map_only.load(make_jobs.sites)
+    J = map_only.jobs(uid, only[uid]) if uid in only else make_jobs.site_jobs(uid, make_jobs.sites[uid])[0] if uid in make_jobs.sites else []
+    return next((j for j in J if j['out'].endswith('/traffic.jpg')), None)
+
+
+def stale(stamp, job):
+    """The fields in which a map's stamp (its job, as maps.mjs drew it) differs from today's job (#385: a
+    forced logo's `at` changed in build/logo-overrides.json, and the map drawn at the old spot was swapped in).
+    `out` is where the map was written, not an input: this folder can move."""
+    if job is None:
+        return ['no traffic map is built for this listing']
+    return sorted(k for k in {*stamp, *job} - {'renderer', 'out'} if stamp.get(k) != job.get(k))
+
+
+def put(doc, xrefs, path):
+    """Writes the JPEG at `path` into each image in `xrefs`, in place, as page.insert_image would store it (its
+    sRGB profile included). page.replace_image instead inserts a second image and blanks its draw call, so every
+    swap left an undrawn copy of the map and spare content streams on the page (#367)."""
+    one = pymupdf.open()
+    x = one.new_page().insert_image(pymupdf.Rect(0, 0, 72, 72), filename=path)
+    kind, ref = one.xref_get_key(x, 'ColorSpace')
+    profile = None
+    if kind == 'xref':
+        cs = int(ref.split()[0])
+        kind, ref = 'array', one.xref_object(cs, compressed=True)
+    if ref.startswith('[/ICCBased'):
+        icc = int(ref.split('ICCBased')[1].split()[0])
+        profile = doc.get_new_xref()
+        doc.update_object(profile, '<</N 3/Alternate/DeviceRGB>>')
+        doc.update_stream(profile, one.xref_stream(icc))
+    w, h = (one.xref_get_key(x, k)[1] for k in ('Width', 'Height'))
+    space = f'[/ICCBased {profile} 0 R]' if profile else '/DeviceRGB'
+    for xref in xrefs:
+        doc.update_object(xref, f'<</Type/XObject/Subtype/Image/Width {w}/Height {h}/ColorSpace {space}/BitsPerComponent 8>>')
+        doc.update_stream(xref, one.xref_stream_raw(x), compress=False)
+        doc.xref_set_key(xref, 'Filter', '/DCTDecode')
+
+
 def under_ok(b, want):
     """Whether logo record `b` covers only what it may: nothing, or for a logo drawn at a forced spot, exactly
     the protected layers its override (`want`, lib/logos.forced) lists as "under <layer>"."""
@@ -40,9 +81,13 @@ def swap(uid, src, out):
     # as new as the logo assignment in build/logos.json.
     if not os.path.exists(new + '.job.json') or os.path.getmtime(new) < os.path.getmtime(os.path.join(HERE, 'logos.json')):
         sys.exit(f'{uid}: {new} is unstamped or older than build/logos.json; run make_jobs.py and maps.mjs first')
-    renderer = hashlib.sha1(open(os.path.join(HERE, 'maps.mjs'), 'rb').read()).hexdigest()[:12]
+    # The same two files, in the same order, as RENDERER in maps.mjs.
+    renderer = hashlib.sha1(b''.join(open(os.path.join(HERE, f), 'rb').read() for f in ('maps.mjs', 'tilejob.mjs'))).hexdigest()[:12]
     if os.path.exists(new + '.job.json') and json.load(open(new + '.job.json')).get('renderer') != renderer:
         sys.exit(f'{uid}: {new} was drawn by another version of maps.mjs; render it again first')
+    old = stale(json.load(open(new + '.job.json')), job_now(uid))
+    if old:
+        sys.exit(f'{uid}: {new} was drawn from other inputs than today\'s ({", ".join(old)}); run make_jobs.py and maps.mjs first')
     rec = json.load(open(new + '.boxes.json')) if os.path.exists(new + '.boxes.json') else None
     # A logo at a forced spot (build/logo-overrides.json, Erik's 11-17 asks) may cover exactly the protected
     # layers its override's `breaks` list as "under <layer>"; any other logo, nothing (2026-11-17).
@@ -64,7 +109,10 @@ def swap(uid, src, out):
     over = [i for i in page.get_image_info(xrefs=True) if i['xref'] != img['xref'] and pymupdf.Rect(i['bbox']).intersects(pymupdf.Rect(img['bbox']))]
     if over:
         sys.exit(f'{uid}: {len(over)} other image(s) sit on the map on page {page.number + 1} (hand-placed logos?); not swapped')
-    size = Image.open(new).size
+    im = Image.open(new)
+    size = im.size
+    if (im.format, im.mode) != ('JPEG', 'RGB'):
+        sys.exit(f'{uid}: {new} is a {im.mode} {im.format}, not the RGB JPEG maps.mjs writes; not swapped')
     if (img['width'], img['height']) != size:
         sys.exit(f"{uid}: the map on page {page.number + 1} is {img['width']}x{img['height']}, the generator's is {size[0]}x{size[1]}; not swapped")
     # Every image on the page with the map's size and the displayed map's pixels is replaced, not
@@ -78,13 +126,16 @@ def swap(uid, src, out):
         print(f'{uid}: the map on page {page.number + 1} of {src} is already {new}; nothing written')
         sys.exit(0)
     copies = [x[0] for x in page.get_images(full=True) if (x[2], x[3]) == size and pymupdf.Pixmap(doc, x[0]).tobytes('png') == shown]
-    # replace_image changes the image everywhere in the file, so an image another page also uses (the
-    # map copied onto another page by hand) would change there too (review round 1). Refuse instead.
-    shared = sorted({o.number + 1 for o in doc if o.number != page.number for x in o.get_images(full=True) if x[0] in copies})
+    # Writing the image changes it everywhere in the file, so an image another page also draws (the
+    # map copied onto another page by hand) would change there too (review round 1). Refuse instead. A page
+    # that only lists it is no reason to: pages can share one Resources dict (#368), so what counts is a
+    # page that lists it and draws an image with those pixels.
+    seen = next(i['digest'] for i in page.get_image_info(hashes=True, xrefs=True) if i['xref'] == img['xref'])
+    shared = sorted({o.number + 1 for o in doc if o.number != page.number and any(x[0] in copies for x in o.get_images(full=True))
+                     and any(i['digest'] == seen for i in o.get_image_info(hashes=True))})
     if shared:
         sys.exit(f'{uid}: the map on page {page.number + 1} is also used on page(s) {shared}; not swapped')
-    for x in copies:
-        page.replace_image(x, filename=new)
+    put(doc, copies, new)
     # Saved beside `out` and moved there only once every proof below has passed, so a refusal or an
     # exception never leaves an unproven file at `out` (review round 2).
     final, out = out, out + '.tmp.pdf'

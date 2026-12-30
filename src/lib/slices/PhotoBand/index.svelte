@@ -1,6 +1,8 @@
 <script lang="ts">
   // The homepage's photo band — the comp's `Frame 205` (6825:530 at 1440,
-  // 6994:881 at 390): 800px tall, 240 on a phone, one full-width photo and
+  // 6994:881 at 390): 800px tall, 240 on a phone, and growing smoothly from
+  // 405px to 1280px wide (#37, the operator's 2026-12-26 pick: until then it
+  // jumped from 240 to 800 at 1024). One full-width photo and
   // NOTHING drawn over it — no scrim, no text, no stroke. It is
   // STICKY_SCROLLS, and the footer is later in the comp's z-order and scrolls
   // normally: the band pins, and the footer slides up over it.
@@ -49,5 +51,5 @@
   {image}
   data-slice-type={slice.slice_type}
   data-slice-variation={slice.variation}
-  height="[--band-h:240px] lg:[--band-h:800px]"
+  height="[--band-h:clamp(240px,calc(240px+(100vw-405px)*0.64),800px)]"
 />

@@ -27,33 +27,6 @@
         "fieldset": "Slice Zone",
         "config": {
           "choices": {
-            "lead_text": {
-              "type": "SharedSlice"
-            },
-            "text_columns": {
-              "type": "SharedSlice"
-            },
-            "accordion": {
-              "type": "SharedSlice"
-            },
-            "rich_text": {
-              "type": "SharedSlice"
-            },
-            "hero": {
-              "type": "SharedSlice"
-            },
-            "media_text": {
-              "type": "SharedSlice"
-            },
-            "section_grid": {
-              "type": "SharedSlice"
-            },
-            "testimonial": {
-              "type": "SharedSlice"
-            },
-            "cta_banner": {
-              "type": "SharedSlice"
-            },
             "home_hero": {
               "type": "SharedSlice"
             },

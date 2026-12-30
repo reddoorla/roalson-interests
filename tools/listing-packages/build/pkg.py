@@ -123,6 +123,30 @@ def contact_line(c):
     return first, second
 
 
+def on_map(stations, jpg):
+    """The stations whose count the map shows (#292). maps.mjs leaves a count off when it has no room for it, and
+    records that beside the image; until 2026-12-29 the facts under the map still quoted it (402 W. Nueva's
+    175,000, Kingsville's 14,330)."""
+    p = A(jpg) + '.boxes.json'
+    counts = json.load(open(p)).get('counts') if os.path.exists(p) else None
+    if counts is None:
+        raise SystemExit(f'{p} does not say which counts the map shows; run build/maps.mjs again')
+    shown = {(c['lat'], c['lon']) for c in counts if c['drawn']}
+    return [t for t in stations if (t['lat'], t['lon']) in shown]
+
+
+def quotes_counts(d):
+    """Whether the spec pages give a traffic count (#292: 101 W Commerce and Urban Loop give none, and their
+    caption said they did). A number of vehicles, not the word traffic: 5001 Walzem only says "High traffic
+    counts"."""
+    return bool(re.search(r'\d vehicles', json.dumps([d['rows'], d.get('comments')])))
+
+
+def distance(m):
+    mi = m / 1609.34
+    return 'at the site' if mi < 0.05 else f'{mi:.1f} mi from site'
+
+
 def foot(mark):
     return f'<div class="foot"><span class="pg">{{PG}}</span><img src="{mark}" alt="Roalson Interests"></div>'
 
@@ -204,10 +228,10 @@ def build(uid, plan):
     boundary_note = geo.get('boundary_note') or ('Boundary shown is approximate, drawn from county appraisal district parcel data (Texas StratMap, ' + TODAY + '); refer to a survey for exact lines.') if geo['geom'] else 'Site location shown by pin; refer to a survey for tract boundaries.'
     pages.append(exhibit_page(W, 'Exhibit', 'Location Map', f'<div class="frame"><img src="{mapimg("location.jpg")}" alt="Location map"></div>', cap='Map data © OpenMapTiles © OpenStreetMap contributors.'))
     if meta['traffic']:
-        quoted = 'The specification pages quote the counts in the original package. ' if d['pages'] else ''
+        quoted = 'The specification pages quote the counts in the original package. ' if d['pages'] and quotes_counts(d) else ''
         yr = max(t['year'] for t in meta['traffic'])
-        top = sorted([t for t in meta['traffic'] if t.get('label')], key=lambda t: t['d'])[:3]
-        facts = ''.join(f'<div><div class="fk">{esc(t["label"])}</div><div class="fv">{t["qty"]:,} vehicles per day<br><span style="color:#8e8676;font-size:9.5px">{t["d"] / 1609.34:.1f} mi from site · {t["year"]}</span></div></div>' for t in top)
+        top = sorted(on_map([t for t in meta['traffic'] if t.get('label')], os.path.join(maps, 'traffic.jpg')), key=lambda t: t['d'])[:3]
+        facts = ''.join(f'<div><div class="fk">{esc(t["label"])}</div><div class="fv">{t["qty"]:,} vehicles per day<br><span style="color:#8e8676;font-size:9.5px">{distance(t["d"])} · {t["year"]}</span></div></div>' for t in top)
         pages.append(exhibit_page(W, 'Exhibit', 'Area Map with Traffic Counts', f'<div class="frame"><img src="{mapimg("traffic.jpg")}" alt="Area map with traffic counts"></div><div class="facts">{facts}</div>',
                                   cap=f'Annual average daily traffic (AADT), {yr} counts published by the Texas Department of Transportation (TxDOT), for count stations near the site; two-way totals. {quoted}Map data © OpenMapTiles © OpenStreetMap contributors. ' + boundary_note))
     else:

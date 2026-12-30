@@ -7,7 +7,8 @@
    "lon": -98.715189,
    "featured": true,
    "logo": "build/assets/logos/costco.png",
-   "logo_sha": "082b12afff51"
+   "logo_sha": "082b12afff51",
+   "tight": true
   },
   {
    "name": "Ross",
@@ -21,7 +22,8 @@
    "lat": 29.433846,
    "lon": -98.713612,
    "logo": "build/assets/logos/walmart.png",
-   "logo_sha": "491a6382a829"
+   "logo_sha": "491a6382a829",
+   "tight": true
   }
  ],
  "width": 672,

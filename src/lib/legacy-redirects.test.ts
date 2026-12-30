@@ -9,10 +9,9 @@ const read = (file: string) => JSON.parse(readFileSync(join(root, file), "utf8")
 
 /** Every URL the old www.roalson.com answered for, as its own links spell them. */
 const inventory: string[] = read("tests/smoke/legacy-urls.json").paths;
-const seed: { uid: string; assets: { package_pdf: { url: string } } }[] = read(
-  "scripts/seed/listings.json",
-);
-const published = Object.keys(read("scripts/seed/listings.state.json").documents);
+/** Each listing's package on the old site, by the uid it has here. */
+const packages: Record<string, string> = read("tests/smoke/legacy-packages.json").packages;
+const listings = Object.keys(packages);
 
 /** The page or file behind a target, in this repo. */
 function exists(target: string): boolean {
@@ -23,7 +22,7 @@ function exists(target: string): boolean {
   const listing = /^\/properties\/([^/]+)$/.exec(target)?.[1];
   if (listing)
     return (
-      published.includes(listing) &&
+      listings.includes(listing) &&
       existsSync(join(root, "src/routes/[[preview=preview]]/properties/[uid]/+page.svelte"))
     );
   return /^\/[^/]+\.pdf$/.test(target) && existsSync(join(root, "static", target));
@@ -39,15 +38,11 @@ describe("legacyRedirect", () => {
     expect(lost).toEqual([]);
   });
 
-  it("sends each listing's old package to that listing's page, as the seed pairs them", () => {
-    // Published is a subset of seed: a listing dropped from the seed would lose
-    // its page on the next reseed, and this loop would cover it vacuously.
-    const seeded = seed.map(({ uid }) => uid);
-    expect(published.filter((uid) => !seeded.includes(uid))).toEqual([]);
-    for (const { uid, assets } of seed) {
-      expect(legacyRedirect(new URL(assets.package_pdf.url).pathname), uid).toBe(
-        `/properties/${uid}`,
-      );
+  it("sends each listing's old package to that listing's page", () => {
+    // The count keeps the loop from passing over a list that lost its rows.
+    expect(listings).toHaveLength(22);
+    for (const [uid, path] of Object.entries(packages)) {
+      expect(legacyRedirect(path), uid).toBe(`/properties/${uid}`);
     }
   });
 

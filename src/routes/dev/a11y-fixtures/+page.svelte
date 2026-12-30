@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Content, ImageField } from "@prismicio/client";
+  import type { ImageField } from "@prismicio/client";
   import { page } from "$app/state";
   import Accordion from "$lib/components/Accordion.svelte";
   import BrandIcon from "$lib/components/BrandIcon.svelte";
@@ -13,13 +13,6 @@
   import RichTextBody from "$lib/components/RichTextBody.svelte";
   import Slider from "$lib/components/Slider.svelte";
   import CountUp from "$lib/components/CountUp.svelte";
-  import Hero from "$lib/slices/Hero/index.svelte";
-  import MediaText from "$lib/slices/MediaText/index.svelte";
-  import SectionGrid from "$lib/slices/SectionGrid/index.svelte";
-  import LeadText from "$lib/slices/LeadText/index.svelte";
-  import TextColumns from "$lib/slices/TextColumns/index.svelte";
-  import Testimonial from "$lib/slices/Testimonial/index.svelte";
-  import CtaBanner from "$lib/slices/CtaBanner/index.svelte";
   import HomeHero from "$lib/slices/HomeHero/index.svelte";
   import Partners from "$lib/slices/Partners/index.svelte";
   import { partnersFixtureState } from "$lib/home-fixture";
@@ -41,9 +34,6 @@
     withFixturePhoto,
   } from "$lib/property-fixture";
   import { groupListings } from "$lib/property-listing";
-  // Aliased: `Accordion` above is the primitive ($lib/components/Accordion.svelte).
-  import AccordionSlice from "$lib/slices/Accordion/index.svelte";
-  import type { ComponentProps } from "svelte";
   import { trapFocus } from "$lib/actions/trapFocus";
   import CarouselFixture from "./CarouselFixture.svelte";
   import FeaturedProperties from "$lib/slices/FeaturedProperties/index.svelte";
@@ -96,129 +86,6 @@
       spans: [],
     },
   ] as unknown as RichTextField;
-
-  // Prismic slice fixtures. Images use the fixture photo above (hermetic — no
-  // external hosts). Headings are h2 (slice sections) / h3 (items) so the page
-  // outline stays valid beneath the page <h1>.
-  const heroSliceFixture = {
-    slice_type: "hero",
-    variation: "default",
-    primary: {
-      heading: [{ type: "heading2", text: "Hero slice", spans: [] }],
-      body: [
-        {
-          type: "paragraph",
-          text: "Hero body copy over a dark backdrop.",
-          spans: [],
-        },
-      ],
-      background_image: heroImage,
-      cta_label: "Explore",
-      cta_link: { link_type: "Web", url: "https://example.com" },
-    },
-    items: [],
-  } as unknown as Content.HeroSlice;
-  const mediaTextFixture = {
-    slice_type: "media_text",
-    variation: "imageRight",
-    primary: {
-      heading: [{ type: "heading2", text: "MediaText slice", spans: [] }],
-      body: [{ type: "paragraph", text: "Copy beside an image.", spans: [] }],
-      media: heroImage,
-    },
-    items: [],
-  } as unknown as Content.MediaTextSlice;
-  const sectionGridFixture = {
-    slice_type: "section_grid",
-    variation: "default",
-    primary: {
-      heading: [{ type: "heading2", text: "SectionGrid slice", spans: [] }],
-      columns: 3,
-    },
-    items: [
-      {
-        item_heading: [{ type: "heading3", text: "Card one", spans: [] }],
-        item_body: [{ type: "paragraph", text: "Card body.", spans: [] }],
-        item_media: heroImage,
-        item_link: { link_type: "Web", url: "https://example.com" },
-      },
-    ],
-  } as unknown as Content.SectionGridSlice;
-  // Portfolio-intro twins. ComponentProps types the fixture to each slice's own
-  // (inline) prop shape without needing generated Content.* types.
-  const rtx = (text: string): RichTextField =>
-    [{ type: "paragraph", text, spans: [] }] as unknown as RichTextField;
-
-  const leadTextFixture: ComponentProps<typeof LeadText>["slice"] = {
-    slice_type: "lead_text",
-    variation: "default",
-    primary: {
-      eyebrow: "The Challenge",
-      body: rtx("They needed an identity on a tight timeline to communicate that message."),
-    },
-  };
-  // Eyebrow-less + duplicate/blank titles: locks the h2-promotion (no skip) and
-  // index-key (no each_key_duplicate crash) behaviour under the axe gate.
-  const textColumnsFixture: ComponentProps<typeof TextColumns>["slice"] = {
-    slice_type: "text_columns",
-    variation: "default",
-    primary: {
-      eyebrow: "",
-      hasTopRule: false,
-      desktopColumns: "3",
-      columns: [
-        { title: "Shared", body: rtx("First column.") },
-        { title: "Shared", body: rtx("Duplicate title — index-keyed.") },
-        { title: "", body: rtx("Blank title renders no heading.") },
-      ],
-    },
-  };
-  // figure/blockquote/figcaption with an avatar whose alt falls back to the
-  // credited name — audits image-alt plus the "the name is not a heading"
-  // outline decision (the label IS the section h2).
-  const testimonialFixture = {
-    slice_type: "testimonial",
-    variation: "default",
-    primary: {
-      label: "What clients are saying",
-      quote: "They shipped in six weeks what we had budgeted six months for.",
-      name: "Dana Whitfield",
-      role: "Director of Operations, Northgate",
-      avatar: {
-        url: photo,
-        alt: null,
-        dimensions: { width: 1600, height: 1010 },
-      },
-    },
-    items: [],
-  } as unknown as Content.TestimonialSlice;
-  // The dark ground is the contrast-sensitive one: white type + the inverted
-  // outline button skin both get audited here.
-  const ctaBannerFixture = {
-    slice_type: "cta_banner",
-    variation: "default",
-    primary: {
-      heading: [{ type: "heading2", text: "Ready to start your project?", spans: [] }],
-      buttonLabel: "Talk with us",
-      buttonLink: { link_type: "Web", url: "https://example.com" },
-      background: "dark",
-    },
-    items: [],
-  } as unknown as Content.CtaBannerSlice;
-  const accordionFixture: ComponentProps<typeof AccordionSlice>["slice"] = {
-    slice_type: "accordion",
-    variation: "default",
-    primary: {
-      allowMultiple: true,
-      items: [
-        {
-          title: "About the project",
-          body: "A joint venture between two agencies.",
-        },
-        { title: "The team", body: "Design and strategy leads." },
-      ],
-    },
-  };
 </script>
 
 <!-- A <div>, not a second <main>: the layout already renders the page's one
@@ -421,17 +288,6 @@
     </p>
   </section>
 
-  <!-- Prismic slices — each renders its own <section> + heading; axe
-       audits the produced markup (contrast, alt text, heading order). -->
-  <Hero slice={heroSliceFixture} />
-  <MediaText slice={mediaTextFixture} />
-  <SectionGrid slice={sectionGridFixture} />
-  <LeadText slice={leadTextFixture} />
-  <TextColumns slice={textColumnsFixture} />
-  <AccordionSlice slice={accordionFixture} />
-  <Testimonial slice={testimonialFixture} />
-  <CtaBanner slice={ctaBannerFixture} />
-
   <!-- The property page's body. It renders its own <h1> (it is the page on
        /properties/<uid>), so this page carries two; axe has no rule against
        that, and the gate is here for the component's contrast and names.
@@ -474,10 +330,10 @@
        IT IS NOT THE ONLY THING KEEPING THE GATE OFF THE NETWORK, and the
        difference is worth writing down. PropertyListing and the featured
        bands below mount more maps, none of which takes this prop.
-       Measured on 2026-09-22, loading this page under the gate's own
+       Measured on 2026-12-29, after eight demos left, loading this page under the gate's own
        reduced-motion emulation and waiting 8s without scrolling: **6 maps in
-       the DOM, 0 booted, 0 requests to openfreemap or maplibre**, every one of
-       them at y >= 7371 and therefore nowhere near the fold — a map only
+       the DOM, 0 booted, 0 requests to openfreemap or maplibre**, every one
+       that is drawn at y >= 3532 and therefore nowhere near the fold — a map only
        boots once half of it is really on screen (#103, and see
        PropertyMap.svelte for why that is not the rule it started with). So
        the gate is hermetic today by page LENGTH, which a reflow could

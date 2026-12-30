@@ -42,6 +42,8 @@ def businesses(bounds, site, featured=(), limit=6, sep_m=180, max_tier=1, exclud
     for k in gone:
         del found[k]
     want = [_norm(n) for n in featured]
+    if len(set(want)) != len(want):
+        raise SystemExit(f'the featured businesses list one name twice: {list(featured)}')
     first = [found[k] for k in want if k in found]
     rest = sorted([v for k, v in found.items() if k not in want and ANCHOR.get(v['sub'], 99) <= max_tier],
                   key=lambda v: (ANCHOR[v['sub']], v['m']))

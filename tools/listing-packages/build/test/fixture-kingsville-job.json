@@ -7,7 +7,8 @@
    "lon": -97.85361,
    "featured": true,
    "logo": "build/assets/logos/walmart.png",
-   "logo_sha": "491a6382a829"
+   "logo_sha": "491a6382a829",
+   "tight": true
   },
   {
    "name": "Lowe's",

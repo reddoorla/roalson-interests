@@ -339,8 +339,8 @@ export function featuredPickFixture(
 }
 
 /** The three listings the comp features (6843:993 / 6843:1089 / 6846:1185),
- *  in the client's own words from the seeded documents; the `id`s are those
- *  documents' (scripts/seed/listings.state.json). Slide 1 carries the comp's
+ *  in the client's own words from the launch documents; the `id`s are those
+ *  documents' in Prismic. Slide 1 carries the comp's
  *  two bullets — the live listing has five, see `featuredLaunchFixture`. */
 const featuredPicks = (): FeaturedPick[] => [
   featuredPickFixture("25331-ih-10-west", "arFgoxIAAC4ALcBx", {

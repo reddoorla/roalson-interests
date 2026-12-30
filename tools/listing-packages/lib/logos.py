@@ -7,6 +7,8 @@ not listed keeps its name and pin.
 """
 import hashlib, json, math, os, re
 
+from PIL import Image
+
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 SPEC = os.path.join(ROOT, 'build', 'logos.json')
 
@@ -23,6 +25,12 @@ def _index(spec_path=SPEC):
         f = os.path.join(ROOT, lg['file'])
         if not os.path.exists(f):
             raise SystemExit(f"{lg['file']}: listed in build/logos.json but missing; run build/logos.py")
+        # Chromium draws a PNG cut short in a copy, blank or in part, with no error (#375); PIL refuses it.
+        try:
+            with Image.open(f) as im:
+                im.load()
+        except (OSError, SyntaxError) as e:
+            raise SystemExit(f"{lg['file']}: not a whole image file ({e}); run build/logos.py or restore it")
         sha = hashlib.sha1(open(f, 'rb').read()).hexdigest()[:12]
         for n in lg['names']:
             k = norm(n)
@@ -115,6 +123,14 @@ def forced(uid, path=OVERRIDES):
     return out
 
 
+def approved(uid):
+    """The businesses whose logo build/logo-check-approved.json keeps beside another dot on `uid`'s map, as Erik
+    approved it (2026-11-17). maps.mjs keeps the older rules for their air from dots and for a line over
+    their own name (#366, #368), so they stay where they are."""
+    p = os.path.join(ROOT, 'build', 'logo-check-approved.json')
+    return set(json.load(open(p)).get('listings', {}).get(uid, {}))
+
+
 def with_logo(b, index=None, uid=None):
     """The business dict, plus `logo` (a path under the tool's root), `logo_sha` and `logo_px` (its
     height on `uid`'s map) when its name has one. The sha and the height are part of the map's job
@@ -131,4 +147,6 @@ def with_logo(b, index=None, uid=None):
     f = forced(uid).get(b['name']) if uid else None
     if f:
         out['force'] = {'at': f['at']}
+    if b['name'] in approved(uid):
+        out['tight'] = True
     return out

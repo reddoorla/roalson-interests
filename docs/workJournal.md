@@ -14038,3 +14038,106 @@ What a visitor sees: a crisper map while it loads. Lands on `staging`.
 **The carousel measured outside Chromium (#32).** On a production build of `/`, with a mouse at 1280 and touch at 390, Pause held the slide past a whole lap in Chromium, WebKit and Firefox and turned into Play with focus on it, with no hydration warning. An arrow press also stopped the clock in all three. That last one is Playwright's WebKit on Linux, which focuses a pressed button; Safari does not, so there the next turn comes a lap later, as #151 accepted.
 
 What a visitor sees: nothing different, except where the browser blocks site data, where a reload, or a Back that loads the page again, now keeps their place. Two rare cases there land at the top: a Back without a load to a page seen before a reload, as before, and a reload after storage filled up mid-visit, which the old hand-back caught. Lands on `staging`.
+
+## 2026-12-29 — A failed FEMA or TxDOT query stops the package build (`claude/issue-cleanup-pkg-fetchers`)
+
+**A failure and an empty answer were the same value.** `flood_geojson()` returned `None` after four failures and its callers turned that into "no hazard features", which is exactly what a clean site looks like, so a FEMA outage printed "Zone X, minimal flood hazard" in a buyer's package (#352). `stations()` did the same with TxDOT and then cached the `[]`, so the listing lost its traffic map on every later run too (#365). Both now go through one function, `lib/arcgis.py`, which returns a whole answer or stops.
+
+**Two more members of the class, not in the issues.** An ArcGIS error body is valid JSON, so neither retry loop retried it. And an answer cut off at the server's limit has `features` and no error; it would have undercounted a flood share. Both stop now. `lib/geo.py`, an older fetcher that also turned a failure into an empty list, had no caller left and is deleted.
+
+**An empty FEMA answer is not good news either.** FEMA maps Zone X as a zone, so every mapped place returns at least one feature. All 25 listings do (1 to 6 kinds of zone each). No zone at all means FEMA has not mapped the place, and the build stops rather than say Zone X. The review found the same false sentence behind a non-empty answer: a Zone D site, or one in a gap beside a mapped zone, still read "Zone X, minimal flood hazard", and AREA NOT INCLUDED read as 100% in the 100-year area because it starts with an A. The A, V and X zones must now cover the site itself.
+
+**A map-only site refuses a field it does not read (#387).** `logo_line_across_site` now works there, and any other unread key stops the build, which is the general form of the bug.
+
+Known-good: with these changes all 101 map jobs and all 25 flood sentences are identical to `staging`'s, against the live services today. No package has to be rebuilt.
+
+Also found: the README's `npm i` line, run in `build/` on a fresh checkout, climbs to the site root and rewrites the site's `package.json` (it moved `maplibre-gl` from 6 to 5). It happened here, was reverted, and the line now makes `build/package.json` first.
+
+What a visitor sees: nothing. Lands on `staging`.
+
+## 2026-12-29 — What a package page claims, and a map swap that leaves nothing behind (`claude/issue-cleanup-pkg-pdf`)
+
+**The traffic caption claimed a quote four packages do not have.** "The specification pages quote the counts in the original package" printed on every package with original pages. #292 named two where it is false, 101 W Commerce and Urban Loop. Reading all 25 by hand found St. Mary's, and 5001 Walzem, which says only "High traffic counts". The rule looks for a number of vehicles, not the word traffic: the wording varies ("10,340 vehicles on Hwy 46" has no "per day").
+
+**`replace_image` was the source of the clutter it was working around (#367).** PyMuPDF inserts a second image and blanks its draw call, so each swap added an image and a content stream. On the live 5001 Walzem PDF a swap went from 4 listed images and 6 streams to 5 and 7, and 4.69 to 5.26 MB; writing the JPEG into the image in place keeps 4 and 6, at 4.68 MB. The first version left out the sRGB profile MuPDF attaches. The pixels were identical and the swap's own proof still refused it, which was right: the file would have lost its colour tag.
+
+**A swap now asks what today's inputs would draw (#385).** Comparing only the forced logo's `at` was the narrow fix. The stamp already holds the whole job, so it is compared with the job the build would make now, and any changed input refuses the swap by name. The first version compared the output path too, so a moved folder made every map stale; an unmutated control run in a copy found that.
+
+**Shared resources are not a shared drawing (#368, second half).** A page that lists the map but does not draw it no longer blocks a swap.
+
+Also: a count under 0.05 mi reads "at the site"; an exit number no longer gives a road of that number the motorway's class; two featured names that read as one stop the build; a truncated logo stops it (#375); and `all.sh` stops its other map processes when one fails. The test for that last one first reported the fix as broken, because a killed orphan stays a zombie here and `kill -0` calls it alive.
+
+What a visitor sees: nothing now. The caption and "at the site" show the next time a package is rebuilt. Lands on `staging`.
+
+## 2026-12-29 — The logo checkers read pixels, dots and duplicate lines (`claude/issue-cleanup-map-checkers`)
+
+**A real logo's pixels are now checked against its file (#386).** Every earlier check read boxes from the page, so a logo drawn from the wrong file, or covered, passed. The first version compared the map with the file scaled in Python. It could not tell a good logo from one 2 px off: Ross, drawn correctly, differed more than The Children's Hospital did when shifted. Chromium snaps and filters an image its own way. So `build/logo_sheet.mjs` draws each file alone, at its recorded box, in the same browser. On the 26 maps all 70 logos then differ in 0 pixels, and a logo 1 px off differs in at least 680. The sheet must lay each logo out as the map does, one side limited and the other left to the browser: set both and a wide logo is up to 4/64 px off, which failed 7 of 1,232 correct logos at random positions (review round 2; trying 1/64 px less had only hidden it on today's maps). 1,248 random positions now pass, in the suite. Review round 1 then broke the first version five ways: a logo cut off by the image's edge, a pale wash, a small spot, a squashed logo and a blank file all passed, because it allowed slack a baseline of 0 never needed. The slack is gone and each is now a control.
+
+**Two records nothing counted (#388, #389).** A logo's own dot must be drawn exactly once, and its line must be in `segs` exactly once. All 26 delivered maps already pass.
+
+**The strict map-only test had drifted from its map (#359, #374).** Its crowded list added Whataburger to an entry that already had it. And the case #359 proposed, one station pinned twice, now finds room for both labels, so the test pins it 14 times.
+
+What a visitor sees: nothing. Lands on `staging`.
+
+## 2026-12-29: the seed loader is gone, and a cloud session has a setup script (#233, #208, #164)
+
+The operator chose to delete `scripts/seed/` rather than bring it up to date
+(2026-12-26, item 3 of the home base's `seven-small-setup-choices`). Its state
+files had lagged Prismic since 2026-09-22, and a later run would have staged the
+launch copy over what has been edited there since. Editing happens in Prismic.
+That also settles what was left of #208, a note inside one of the deleted files.
+
+Three tests read the folder as data, which is why this was not a plain delete.
+The old site's package URLs, by listing, are the one thing worth keeping: they
+moved to `tests/smoke/legacy-packages.json`, and swapping one uid in `PACKAGES`
+still turns `legacy-redirects.test.ts` red. The label rule lost its seed source
+and holds the other eight. `home-fixture.test.ts` is deleted: it only held the
+dev fixture to the seed's words, and there is no seed.
+
+`.claude/` is ignored here, so #164's setup script could never run as a session
+hook. It is `scripts/cloud-setup.sh`, run by hand once after cloning.
+`pnpm map:home` takes a browser from `CHROME_PATH`; a path that does not exist
+fails the run, and the container's own Chromium drew both frames.
+
+## 2026-12-29: the nine slices no page uses are gone from the code
+
+The operator's call (2026-12-23, Q45, reddoorla/reddoor-maintenance#1880): take
+them out of the editor's choices before Roalson edits its own site, and bring
+one back when it has a design. Checked in Prismic first: `home` is the only
+`page` document, it uses the other four, and no draft or release holds one of
+the nine. `Hero`, `MediaText`, `SectionGrid`, `RichText`, `TextColumns`,
+`Accordion`, `LeadText`, `Testimonial` and `CtaBanner` go, with the CSS only
+they used and their demos on `/dev/a11y-fixtures`.
+
+**Their models are still in Prismic, and that needs a hand after the
+promotion.** The CI push writes the shorter list of choices but never deletes a
+model, and the fleet's nightly sync writes a model only Prismic holds back into
+the repo as a PR. So the nine come back as a PR each night until the operator
+deletes them in Prismic.
+
+`page-load.test.ts` used `CtaBanner` to show that links get an address. It now
+reads the address off the page data; it still fails without `withDocumentLinks`.
+
+## 2026-12-29: The photo band grows with the window, and the chosen listing keeps its pin (#37, #288)
+
+**The band jumped (#37).** It was 240px tall at every width up to 1023 and 800 at 1024, so a tablet showed a thin strip of the photo. It now grows in a straight line between the two: 472 at 768, 557 at 900, 636 at 1024, and 800 from 1280. The operator chose this on 2026-12-26. At 390 and at 1280 nothing changes. The photo itself is final too, so #37 closes.
+
+**A selected listing could vanish into a numbered circle (#288).** The pins are grouped by distance, and the selected one was grouped with the rest, so picking a listing from the list could leave the map showing only "3". The selected listing now sits out of the grouping and always has its own marked pin beside the circle, which counts the others. Two tests held the old behaviour and were rewritten. Review found one gap this opened: a pressed pin folded back into a circle while the page scrolled to its card, because the cards it passed were each the selected one for a moment. The pressed pin is now kept out until the page arrives. Where only two listings are close, the circle is gone and the selected pin can cover the other; the operator accepted that overlap. The other half of #288, two pins at almost the same spot, is accepted as it is.
+
+## 2026-12-29 — The map renderer fails loudly and keeps marks apart (`claude/issue-cleanup-map-renderer`)
+
+**A map that lost data was stamped as good (#292).** MapLibre draws on without a tile or an icon and says so only in an `error` event nobody read. Now any such failure stops that map and keeps the old image. Belief corrected on contact: missing glyphs raise no event at all. MapLibre quietly draws the road names in a local font, so the page's own network failures are read for those. The same goes for a map tile answered 404, which MapLibre takes for an empty one. A tile the server lost but answers 200 with nothing in it still cannot be told from an empty one. A hung job stops after 25 minutes, and an imagery request that outlives its map is no longer charged to the next one.
+
+**Two pages quoted a count their map did not show (#292).** The map leaves a count off when it has no room, and the facts under it quoted it anyway: 175,000 at 402 W. Nueva and 14,330 at Kingsville, each the nearest one. `pkg.py` now reads the map's own record.
+
+**Placement (#294, #366, #368, #373, #376), measured on the 26 traffic maps and 23 aerials.** Fourteen traffic maps change. Two gain a logo in place of a name (El Merkadito at 101 W. Commerce and 402 W. Nueva), one label comes off the site (IH 10 at FM 1518), and 17 logos already on a map move. Of those, 8 lose their leader line, 7 get a shorter one, one had none and still has none, and one line grows by 6 px (the Children's Hospital at Urban Loop, 34 to 40). Two aerials move an intersection label; at Loop 1604 and 181 it had hidden a third of the frontage. Two rules caused the logo moves: a leader line may now cross its own business's name, which the logo replaces anyway, and a logo tries every spot beside its dot before a line to the far end of its name. The second came from review: with only the first, UTSA at St. Mary's went to an 85 px line and El Merkadito there to a 57 px one, both with room beside their dots. Keeping lines off logo outlines and reserving the scale bar and credit moved nothing.
+
+**The swap tool would have refused every map.** A map's stamp now covers `tilejob.mjs` as well as `maps.mjs`, and `swap_area_map.py` still hashed the one file. Neither the review nor the other seven test files saw it: only `test_swap_area_map.py` does, and it had been left out because it needs a rendered map first.
+
+**Tried and changed.** The first version of #368's air moved Costco and Walmart at Dove Canyon, which Erik approved with a dot 0.5 px away. Those logos are now marked `tight` and keep the rules they were approved under. #294 also asks to drop or shift dots near the pin; that would remove marks Erik approved, so it is a question for him, not built.
+
+What a visitor sees: nothing now. The live PDFs are finished; these rules apply the next time a package is rebuilt. Lands on `staging`.
+
+## 2026-12-29: a test line CodeQL read as a security hole (`claude/issue-cleanup-codeql`)
+
+CodeQL failed the promotion PR (#457) on one high alert: `'hazards.fema.gov' in stop` in `test_fetchers.py`, "incomplete URL substring sanitization". Nothing vets a URL there; the line checks that the error message names the failing server. It now reads the URL off the end of the message and compares its host, which clears the alert and is stricter: a message that names the server elsewhere no longer passes. Pull requests into `staging` do not run CodeQL, so an alert like this shows only at the promotion.
