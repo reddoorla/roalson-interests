@@ -14151,3 +14151,11 @@ The list under a package's Area Map gave the three counts nearest the site. At I
 The first wording of the rule dropped the weakest of the three rather than the farthest. Worked out over the real lists, that took FM 725 off the listing named for it.
 
 What a visitor sees: nothing now. The live PDFs are finished; a list changes the next time its package is rebuilt.
+
+## 2026-12-30: maintenance tools 0.127.0, and a contact form that does not wait on a hung Prismic (`fix/tools-0.127-contact-message`)
+
+The confirmation email's wording is read from Prismic while a visitor's message is being sent. If Prismic took the connection and then went quiet, that read had no time limit, so the visitor waited until the function was killed (reddoorla/hedloc#88). `@reddoorla/maintenance` 0.127.0 gives each read a limit and falls back to its own wording. `reply-copy.ts` now also passes the package's abort signal to Prismic's client. Without that the limit frees the form but not the request: the client shares one in-flight request per URL, so a hung one would hold up later page loads too. `reply-copy.test.ts` holds both reads to it, and both cases fail on the old file.
+
+The jump is from 0.114.0. A stored message now also sends Google Analytics one `generate_lead` event, with the form's type and nothing the visitor wrote. The privacy page says so, in the sentence the operator approved for every site. The policy here is still a draft with no effective date, so no date moved.
+
+Lands on `staging`.
