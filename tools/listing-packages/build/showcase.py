@@ -59,7 +59,7 @@ def main(facts):
 <li>The approved Land and Existing Property templates, with the contact details added to the cover header.</li>
 <li><b>New location and area maps</b> in the website's own map style, with nearby businesses labelled.</li>
 <li><b>New high-resolution aerials</b> from USGS orthoimagery (public domain), with site boundaries drawn from county appraisal records.</li>
-<li><b>New traffic exhibit</b> with TxDOT's latest counts at the stations nearest each site.</li>
+<li><b>New traffic exhibit</b> with TxDOT's latest counts at stations near each site.</li>
 <li><b>New FEMA flood exhibit</b> with a plain-language finding for each site.</li>
 </ul></div><div><h3>Cleaned up along the way</h3><ul>
 <li>Site plans and floor plans carried over at full resolution. Landscape drawings get landscape pages.</li>

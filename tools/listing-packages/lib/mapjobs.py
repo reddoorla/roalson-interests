@@ -2,7 +2,7 @@ import json,math,sys,os
 from shapely.geometry import shape
 sys.path.insert(0,os.path.dirname(__file__))
 from flood import flood_geojson
-from traffic import stations
+from traffic import stations, strength
 from pois import businesses
 from logos import with_logo, forced
 SA=(29.4246,-98.4951)
@@ -37,8 +37,8 @@ def choose_stations(st,limit=7,sep=190):
     c=[x for x in c if x['label']]
     main=[x for x in c if not x['label'].endswith('Frontage Rd')]
     c=[x for x in c if not (x['label'].endswith('Frontage Rd') and any(m['road']==x['road'] and _m(m,x)<700 for m in main))]
-    near=sorted([x for x in c if x['d']<=600],key=lambda x:-x['qty']/(1+x['d']/150))
-    rest=sorted([x for x in c if x['d']>600],key=lambda x:-x['qty']/(1+x['d']/400))
+    near=sorted([x for x in c if x['d']<=600],key=lambda x:-strength(x))
+    rest=sorted([x for x in c if x['d']>600],key=lambda x:-strength(x))
     out=[]
     for x in near:
         if any(_m(x,y)<sep for y in out): continue

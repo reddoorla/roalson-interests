@@ -14141,3 +14141,13 @@ What a visitor sees: nothing now. The live PDFs are finished; these rules apply 
 ## 2026-12-29: a test line CodeQL read as a security hole (`claude/issue-cleanup-codeql`)
 
 CodeQL failed the promotion PR (#457) on one high alert: `'hazards.fema.gov' in stop` in `test_fetchers.py`, "incomplete URL substring sanitization". Nothing vets a URL there; the line checks that the error message names the failing server. It now reads the URL off the end of the message and compares its host, which clears the alert and is stricter: a message that names the server elsewhere no longer passes. Pull requests into `staging` do not run CodeQL, so an alert like this shows only at the promotion.
+
+## 2026-12-30: the traffic list no longer skips the main road (#353)
+
+The list under a package's Area Map gave the three counts nearest the site. At IH-10 and FM 1518 that was "Pfeil 309", while IH 10's 55,763 stood on the map above it. The issue asked for the three strongest counts instead. That would have changed 19 of 25 lists and taken the street a site stands on off some of them, so it went to the operator, who chose the smaller rule: the two nearest stay, and the strongest count takes the third place when it is not already listed. Five lists change, one row each: IH-10 and FM 1518, 101 W Commerce, IH 10 at FM 725, Loop 1604 at 181, and St. Mary's at Martin.
+
+"Strongest" is the score the map already uses to choose its counts, vehicles weighed down by distance. It is now one function, `strength` in `lib/traffic.py`, used by both; the map's choice is the same on all 26 cached lists.
+
+The first wording of the rule dropped the weakest of the three rather than the farthest. Worked out over the real lists, that took FM 725 off the listing named for it.
+
+What a visitor sees: nothing now. The live PDFs are finished; a list changes the next time its package is rebuilt.
