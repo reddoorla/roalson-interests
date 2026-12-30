@@ -54,6 +54,9 @@ def pages():
         uid = f[:-5]
         doc = pkg.build(uid, {})[0]
         said[uid] = 'The specification pages quote the counts' in doc
+        if uid == 'ih-10-and-fm-1518':
+            listed = re.findall(r'([\d,]+) vehicles per day', doc)
+            check(listed == ['10,714', '11,696', '55,763'], f'P. the page itself lists IH 10, not Pfeil 309 ({listed})')
         if uid == 'st-marys-at-martin-river-walk':
             facts = re.findall(r'<div class="fk">(.*?)</div>.*?font-size:9.5px">(.*?)</span>', doc)
             check(facts and facts[0][1].startswith('at the site · ') and '0.0 mi' not in doc, f"P. St. Mary's 6,017 count, 78 m away, reads at the site ({facts})")
@@ -90,6 +93,7 @@ def rows():
     st = lambda *a: [{'label': str(q), 'qty': q, 'd': d} for q, d in a]
     q = lambda *a: [t['qty'] for t in pkg.count_rows(st(*a))]
     check((q(), q((5, 100)), q((5, 100), (9000, 900))) == ([], [5], [5, 9000]), 'R. fewer than three counts are all listed')
+    check(q((90, 100), (50, 300), (60, 400), (40, 500)) == [90, 50, 60], 'R. four counts, the nearest the strongest: the three nearest, never four rows')
     check(q((900, 2000), (50, 300), (60, 100), (70, 400), (80, 500)) == [60, 50, 900], 'R. rows run from the nearest out, whatever order they come in')
     check(q((60, 100), (50, 300), (70, 400), (90000, 60000), (3000, 700)) == [60, 50, 3000], 'R. strongest weighs distance: 90,000 at 60 km loses to 3,000 at 700 m')
 
