@@ -5,6 +5,8 @@ from PIL import Image, ImageOps, ImageEnhance, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 A = lambda *p: os.path.join(ROOT, *p)
+sys.path.insert(0, A('lib'))
+from traffic import strength
 esc = lambda s: html.escape(str(s), quote=True)
 
 SITE_BASE = 'https://www.roalson.com/properties/'
@@ -135,6 +137,17 @@ def on_map(stations, jpg):
     return [t for t in stations if (t['lat'], t['lon']) in shown]
 
 
+def count_rows(stations):
+    """The counts listed under the map, nearest first: the two nearest, and the strongest if they leave it out, else
+    the third nearest (#353; the operator, 2026-12-30). Until then the three nearest, which gave IH-10 and FM 1518 a
+    309-vehicle side street and not IH 10."""
+    near = sorted(stations, key=lambda t: t['d'])
+    if len(near) < 4:
+        return near
+    top = max(near, key=strength)
+    return near[:3] if top in near[:3] else near[:2] + [top]
+
+
 def quotes_counts(d):
     """Whether the spec pages give a traffic count (#292: 101 W Commerce and Urban Loop give none, and their
     caption said they did). A number of vehicles, not the word traffic: 5001 Walzem only says "High traffic
@@ -230,7 +243,7 @@ def build(uid, plan):
     if meta['traffic']:
         quoted = 'The specification pages quote the counts in the original package. ' if d['pages'] and quotes_counts(d) else ''
         yr = max(t['year'] for t in meta['traffic'])
-        top = sorted(on_map([t for t in meta['traffic'] if t.get('label')], os.path.join(maps, 'traffic.jpg')), key=lambda t: t['d'])[:3]
+        top = count_rows(on_map([t for t in meta['traffic'] if t.get('label')], os.path.join(maps, 'traffic.jpg')))
         facts = ''.join(f'<div><div class="fk">{esc(t["label"])}</div><div class="fv">{t["qty"]:,} vehicles per day<br><span style="color:#8e8676;font-size:9.5px">{distance(t["d"])} · {t["year"]}</span></div></div>' for t in top)
         pages.append(exhibit_page(W, 'Exhibit', 'Area Map with Traffic Counts', f'<div class="frame"><img src="{mapimg("traffic.jpg")}" alt="Area map with traffic counts"></div><div class="facts">{facts}</div>',
                                   cap=f'Annual average daily traffic (AADT), {yr} counts published by the Texas Department of Transportation (TxDOT), for count stations near the site; two-way totals. {quoted}Map data © OpenMapTiles © OpenStreetMap contributors. ' + boundary_note))

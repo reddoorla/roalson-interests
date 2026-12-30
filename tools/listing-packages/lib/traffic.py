@@ -2,6 +2,9 @@ import json,os,math,re
 from arcgis import query
 AADT="https://services.arcgis.com/KTcxiTD9dsQw4r7Z/arcgis/rest/services/TxDOT_AADT_Annuals_(Public_View)/FeatureServer/0/query"
 CACHE=os.path.join(os.path.dirname(__file__),'..','geo','traffic'); os.makedirs(CACHE,exist_ok=True)
+def strength(s):
+    """A count weighed down by its distance: how the map chooses its counts, and the list under it its third row."""
+    return s['qty']/(1+s['d']/(150 if s['d']<=600 else 400))
 def road_name(r):
     r=(r or '').strip()
     m=re.match(r'^(IH|US|SH|FM|SL|SS|BI|BU|RM|PR|SPUR|LOOP)\s*0*(\d+\w*)$',r)
