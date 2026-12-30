@@ -11,6 +11,7 @@ usage: python3 build/test_packages.py
   B  lib/pois.py: two featured names that read as one name stop the build.
   A  build/all.sh: when any map process fails, the others are stopped at once, and a build that works signals
      none.
+  R  pkg.count_rows: the two nearest counts and the strongest, on five listings read by hand and on made-up rows.
   L  lib/logos.py: a logo file cut short stops the build.
 Exits 1 on any failure.
 """
@@ -53,6 +54,9 @@ def pages():
         uid = f[:-5]
         doc = pkg.build(uid, {})[0]
         said[uid] = 'The specification pages quote the counts' in doc
+        if uid == 'ih-10-and-fm-1518':
+            listed = re.findall(r'([\d,]+) vehicles per day', doc)
+            check(listed == ['10,714', '11,696', '55,763'], f'P. the page itself lists IH 10, not Pfeil 309 ({listed})')
         if uid == 'st-marys-at-martin-river-walk':
             facts = re.findall(r'<div class="fk">(.*?)</div>.*?font-size:9.5px">(.*?)</span>', doc)
             check(facts and facts[0][1].startswith('at the site · ') and '0.0 mi' not in doc, f"P. St. Mary's 6,017 count, 78 m away, reads at the site ({facts})")
@@ -70,6 +74,28 @@ def pages():
         check('run build/maps.mjs again' in (stops(lambda: real(st, jpg)) or ''), 'P. a map with no record of its counts stops the build')
     wrong = sorted(u for u in said if said[u] != (u not in silent))
     check(not wrong and len(said) == 25, f'P. the caption claims quoted counts on {sum(said.values())} of {len(said)} listings, all but the {len(silent)} that quote none (wrong on {wrong})')
+
+
+def rows():
+    """The three counts under the map (#353), as (label, count), against rows read off the 25 lists by hand."""
+    meta = json.load(open(os.path.join(ROOT, 'geo', 'meta.json')))
+    got = {u: [(t['label'], t['qty']) for t in pkg.count_rows([t for t in m['traffic'] if t.get('label')])] for u, m in meta.items() if m.get('traffic')}
+    want = {
+        'ih-10-and-fm-1518': [('FM 1518', 10714), ('FM 1518', 11696), ('IH 10', 55763)],
+        '101-w-commerce-street': [('Dolorosa', 4392), ('Commerce', 6592), ('IH 35', 175000)],
+        'ih-10-at-fm-725-seguin': [('FM 725', 5264), ('US 90', 5971), ('IH 10', 54905)],
+        'loop-1604-at-highway-181': [('US 181', 23338), ('Loop 1604', 6593), ('US 181', 25093)],
+        'st-marys-at-martin-river-walk': [("St Mary's", 6017), ('Soledad', 4511), ('IH 35', 165490)]}
+    for u, r in want.items():
+        check(got[u] == r, f'R. {u}: the two nearest, then the strongest ({got[u]})')
+    r = got['hwy-46-and-coughran-road']
+    check(r == [('SH 46', 10340), ('IH 10', 49714), ('SH 46', 14001)], f'R. control: the strongest is already listed, so the three nearest stay ({r})')
+    st = lambda *a: [{'label': str(q), 'qty': q, 'd': d} for q, d in a]
+    q = lambda *a: [t['qty'] for t in pkg.count_rows(st(*a))]
+    check((q(), q((5, 100)), q((5, 100), (9000, 900))) == ([], [5], [5, 9000]), 'R. fewer than three counts are all listed')
+    check(q((90, 100), (50, 300), (60, 400), (40, 500)) == [90, 50, 60], 'R. four counts, the nearest the strongest: the three nearest, never four rows')
+    check(q((900, 2000), (50, 300), (60, 100), (70, 400), (80, 500)) == [60, 50, 900], 'R. rows run from the nearest out, whatever order they come in')
+    check(q((60, 100), (50, 300), (70, 400), (90000, 60000), (3000, 700)) == [60, 50, 3000], 'R. strongest weighs distance: 90,000 at 60 km loses to 3,000 at 700 m')
 
 
 def surveys():
@@ -158,6 +184,7 @@ def truncated():
 
 def main():
     pages()
+    rows()
     surveys()
     crossings()
     featured()
