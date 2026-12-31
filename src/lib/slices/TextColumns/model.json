@@ -1,0 +1,66 @@
+{
+  "id": "text_columns",
+  "type": "SharedSlice",
+  "name": "TextColumns",
+  "variations": [
+    {
+      "id": "default",
+      "name": "Default",
+      "description": "An eyebrow, an optional rule, and a row of text columns",
+      "imageUrl": "",
+      "docURL": "...",
+      "version": "initial",
+      "primary": {
+        "eyebrow": {
+          "type": "Text",
+          "config": {
+            "label": "eyebrow",
+            "placeholder": "e.g. Our Solution"
+          }
+        },
+        "hasTopRule": {
+          "type": "Boolean",
+          "config": {
+            "label": "hasTopRule",
+            "default_value": true,
+            "placeholder_true": "rule",
+            "placeholder_false": "no rule"
+          }
+        },
+        "desktopColumns": {
+          "type": "Select",
+          "config": {
+            "label": "desktopColumns",
+            "default_value": "3",
+            "options": ["2", "3", "4"]
+          }
+        },
+        "columns": {
+          "type": "Group",
+          "config": {
+            "label": "columns",
+            "fields": {
+              "title": {
+                "type": "Text",
+                "config": {
+                  "label": "title",
+                  "placeholder": ""
+                }
+              },
+              "body": {
+                "type": "StructuredText",
+                "config": {
+                  "label": "body",
+                  "multi": "paragraph,strong,em,hyperlink",
+                  "allowTargetBlank": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "items": {}
+    }
+  ],
+  "description": "TextColumns"
+}
