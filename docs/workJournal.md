@@ -14161,3 +14161,7 @@ The jump is from 0.114.0. A stored message now also sends Google Analytics one `
 The package also has its own message for a rate-limited send since 0.114.0, and it names no other way in. The review caught that the site's phone number had dropped out of that case. The contact action now sets the message itself, phone included.
 
 Lands on `staging`.
+
+## 2027-01-01: the current main-gate template
+
+`main-gate.yml` is the fleet's current copy: a failure that is not the network's is reported at once instead of after 40 seconds of retries (reddoorla/reddoor-maintenance#1897).
