@@ -23,9 +23,9 @@
   let submitting = $state(false);
 
   const SEND_ERROR = "We couldn't send that. Check your connection and try again.";
-  /** Set when a send got no answer from the action (a dropped connection, a
-   *  proxy's own error page). Applying that result would swap the page, and the
-   *  typed message with it, for the site's error page. */
+  /** Set when a send ends in an error instead of the action's own answer (a
+   *  dropped connection, a proxy's error page, a crash). Applying that result
+   *  would swap the page, and the typed message with it, for the error page. */
   let sendError = $state("");
   // Gone while a send is in flight, so the same words are announced again.
   const error = $derived(submitting ? "" : sendError || form?.error);
