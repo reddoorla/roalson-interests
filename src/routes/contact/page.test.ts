@@ -1,11 +1,16 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, cleanup } from "@testing-library/svelte";
+import { render, cleanup, act } from "@testing-library/svelte";
 import { OFFICE, officeDirectionsUrl } from "$lib/office";
 
-// `use:enhance` needs no behaviour here — these cases are about what the page
-// renders and where focus lands, not about submission.
+// `use:enhance`'s submit callback is captured so a case can settle a send with
+// the result it wants; nothing here submits.
+type Settle = (opts: { result: { type: string }; update: () => Promise<void> }) => Promise<void>;
+const enhanced = vi.hoisted(() => ({ submit: undefined as undefined | (() => Settle) }));
 vi.mock("$app/forms", () => ({
-  enhance: () => ({ destroy() {} }),
+  enhance: (_form: HTMLFormElement, submit: () => Settle) => {
+    enhanced.submit = submit;
+    return { destroy() {} };
+  },
 }));
 // No sitekey → TurnstileWidget renders nothing, as in dev and in CI. Mutable so
 // ONE case can set a key and see where the mount point lands.
@@ -88,6 +93,36 @@ describe("the contact page's failure", () => {
     const { container } = render(ContactPage, props({ error: "It broke." }));
     expect(container.querySelector("form")).not.toBeNull();
     expect(container.querySelector('[role="status"]')).toBeNull();
+  });
+
+  // Kit reports a dropped connection, or a proxy's own 502 page, as `error`.
+  // Applying one replaces the page, and what was typed, with the error page.
+  it("keeps the page and the typed message when a send never reached the site", async () => {
+    const { container, queryByRole } = render(ContactPage, props({ error: "It broke." }));
+    const message = container.querySelector<HTMLTextAreaElement>('[name="message"]')!;
+    message.value = "Hello";
+    message.dispatchEvent(new Event("input"));
+    const update = vi.fn(async () => {});
+    for (let i = 0; i < 2; i++) {
+      message.focus();
+      let settle!: Settle;
+      await act(() => {
+        settle = enhanced.submit!();
+      });
+      expect(queryByRole("alert"), "an old failure is gone during a retry").toBeNull();
+      await act(() => settle({ result: { type: "error" }, update }));
+      const alert = queryByRole("alert");
+      expect(alert?.textContent).toMatch(/couldn't send/i);
+      await vi.waitFor(() => expect(document.activeElement).toBe(alert));
+    }
+    expect(update).not.toHaveBeenCalled();
+    expect(message.value).toBe("Hello");
+
+    // A refusal after it is applied, and shows its own words.
+    const settle = enhanced.submit!();
+    await act(() => settle({ result: { type: "failure" }, update }));
+    expect(update).toHaveBeenCalledOnce();
+    expect(queryByRole("alert")?.textContent).toContain("It broke.");
   });
 });
 

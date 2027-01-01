@@ -22,6 +22,14 @@
   let message = $state("");
   let submitting = $state(false);
 
+  const SEND_ERROR = "We couldn't send that. Check your connection and try again.";
+  /** Set when a send ends in an error instead of the action's own answer (a
+   *  dropped connection, a proxy's error page, a crash). Applying that result
+   *  would swap the page, and the typed message with it, for the error page. */
+  let sendError = $state("");
+  // Gone while a send is in flight, so the same words are announced again.
+  const error = $derived(submitting ? "" : sendError || form?.error);
+
   // `reveal`, not `focus()`, for both panels below: a plain focus() left the
   // failure alert focused and invisible, top at −8px behind the 80px bar. The
   // race and the measurement are in $lib/utils/reveal, which was lifted from
@@ -43,7 +51,7 @@
    *  top-level error had not. */
   let errorEl = $state<HTMLElement | null>(null);
   $effect(() => {
-    if (form?.error) reveal(errorEl);
+    if (error) reveal(errorEl);
   });
 
   // Both of those are focus TARGETS: script puts focus there, a keyboard cannot
@@ -201,21 +209,23 @@
             class="mt-[30px] flex flex-col gap-[30px]"
             use:enhance={() => {
               submitting = true;
-              return async ({ update }) => {
-                await update();
+              sendError = "";
+              return async ({ result, update }) => {
+                if (result.type === "error") sendError = SEND_ERROR;
+                else await update();
                 submitting = false;
               };
             }}
           >
             <!-- Single top-level error; for multi-field validation summaries see $lib/components/Form.svelte. -->
-            {#if form?.error}
+            {#if error}
               <p
                 bind:this={errorEl}
                 role="alert"
                 tabindex="-1"
                 class="t-body-1 border border-error px-4 py-3 text-error {FOCUS_TARGET}"
               >
-                {form.error}
+                {error}
               </p>
             {/if}
 
