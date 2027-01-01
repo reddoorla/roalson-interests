@@ -14158,4 +14158,6 @@ The confirmation email's wording is read from Prismic while a visitor's message 
 
 The jump is from 0.114.0. A stored message now also sends Google Analytics one `generate_lead` event, with the form's type and nothing the visitor wrote. The privacy page says so, in the sentence the operator approved for every site. The policy here is still a draft with no effective date, so no date moved.
 
+The package also has its own message for a rate-limited send since 0.114.0, and it names no other way in. The review caught that the site's phone number had dropped out of that case. The contact action now sets the message itself, phone included.
+
 Lands on `staging`.
