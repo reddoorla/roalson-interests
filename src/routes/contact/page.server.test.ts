@@ -100,6 +100,15 @@ describe("/contact action — what a visitor is told when it fails", () => {
     expect(result.data.error).toContain(OFFICE.phone.display);
     expect(result.data.error).not.toMatch(/e-?mail/i);
   });
+
+  it("names the office phone when ingest is rate-limiting", async () => {
+    mocks.privateEnv.FORMS_INGEST_URL = "https://ingest.invalid/api/forms/roalson";
+    mocks.privateEnv.FORMS_INGEST_TOKEN = "t";
+    ingest.mockResolvedValue(new Response(JSON.stringify({ error: "slow" }), { status: 429 }));
+    const result = (await actions.default(event(submission()))) as Failure;
+    expect(result.data.error).toContain("wait a minute");
+    expect(result.data.error).toContain(OFFICE.phone.display);
+  });
 });
 
 describe("/contact action — the payload the dashboard receives", () => {

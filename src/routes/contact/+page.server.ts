@@ -39,9 +39,10 @@ export const actions: Actions = {
     // Copy only. The package's defaults end "Please email us directly", and
     // this site prints no email address anywhere — the comp has none (0 of 5642
     // nodes) and the operator has not supplied one. The phone is the one other
-    // way in, so both messages name it, from the office module.
+    // way in, so all three messages name it, from the office module.
     unavailableMessage: `This form is temporarily unavailable. Please call us at ${OFFICE.phone.display}.`,
     errorMessage: `Something went wrong sending your message. Please try again, or call us at ${OFFICE.phone.display}.`,
+    rateLimitedMessage: `We're receiving a lot of messages right now, so yours wasn't sent. Please wait a minute and try again, or call us at ${OFFICE.phone.display}.`,
     buildPayload: async (form, event) => ({
       name: form.get("name")?.toString(),
       email: form.get("email")?.toString(),
